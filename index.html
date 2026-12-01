@@ -48,7 +48,7 @@
       </div>
 
       <!-- Navigation Tabs -->
-      <nav class="flex flex-wrap items-center gap-1.5 bg-slatebg p-1 rounded-xl border border-slate-800">
+      <nav id="mainNavTabs" class="flex flex-wrap items-center gap-1.5 bg-slatebg p-1 rounded-xl border border-slate-800">
         <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
           Vuelos
         </button>
@@ -197,7 +197,7 @@
 
     <!-- ==================== TAB: AEROPUERTOS ==================== -->
     <section id="viewAirports" class="hidden space-y-4">
-      <div id="airportsStickyHeader" class="sticky top-[68px] z-20 bg-panel border border-slate-700/90 shadow-lg shadow-black/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div id="airportsStickyHeader" class="sticky top-0 z-20 bg-panel border border-slate-700/90 shadow-lg shadow-black/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
           <p class="text-xs text-slate-400">
@@ -228,7 +228,7 @@
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
           <h3 class="text-base font-bold text-white">Añadir Campo a Aeronave</h3>
-          <p id="addCertSubtitle" class="text-xs text-slate-400">Mismo formato y semáforo</p>
+          <p id="addCertSubtitle" class="text-xs text-slate-400">Selecciona fecha en el calendario y semáforo</p>
         </div>
         <button onclick="closeAddCertModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
@@ -236,12 +236,16 @@
       <div class="space-y-3 text-xs">
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Nombre del campo / equipo</label>
-          <input id="newCertNameInput" type="text" placeholder="Ej: Botiquín médico, Balsa salvavidas..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+          <input id="newCertNameInput" type="text" placeholder="Ej: Desfibrilador, Chalecos, Botiquín..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">Fecha (DD-MM-YYYY) o "Ilimitado"</label>
-          <input id="newCertValueInput" type="text" placeholder="Ej: 15-05-2027 o Ilimitado" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+          <label class="block font-semibold text-slate-300 mb-1">Fecha de caducidad (Calendario)</label>
+          <input id="newCertDatePicker" type="date" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
+        <label class="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+          <input id="newCertUnlimitedCheck" type="checkbox" onchange="toggleNewCertDatePicker()" class="rounded border-slate-600 bg-panel2 text-emerald-500 focus:ring-0" />
+          <span>Marcar como "Ilimitado" (sin fecha de caducidad)</span>
+        </label>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
@@ -420,10 +424,10 @@
     // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
-    const STATE_STORAGE_KEY = 'rtf_offline_state_v4';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v5';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
-    function makeBaseCertificates(arcDate, insuranceDate) {
+    function makeBaseCertificates(arcDate, insuranceDate, defibDate = '31-12-2026', vestsDate = '31-12-2026') {
       return [
         { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
         { name: 'Certificado de Matrícula', value: '30-04-2032' },
@@ -432,8 +436,8 @@
         { name: 'Niveles de Ruido', value: 'Ilimitado' },
         { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
         { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' },
-        { name: 'Desfibrilador', value: 'Ilimitado' },
-        { name: 'Chalecos', value: 'Ilimitado' }
+        { name: 'Desfibrilador', value: defibDate },
+        { name: 'Chalecos', value: vestsDate }
       ];
     }
 
@@ -629,11 +633,18 @@
     function ensureFleetHasBaseEquipment(list) {
       return list.map(ac => {
         const certs = Array.isArray(ac.certificates) ? [...ac.certificates] : [];
-        if (!certs.some(c => c.name.toLowerCase() === 'desfibrilador')) {
-          certs.push({ name: 'Desfibrilador', value: 'Ilimitado' });
+        const defib = certs.find(c => c.name.toLowerCase() === 'desfibrilador');
+        if (!defib) {
+          certs.push({ name: 'Desfibrilador', value: '31-12-2026' });
+        } else if (String(defib.value || '').trim().toLowerCase() === 'ilimitado') {
+          defib.value = '31-12-2026';
         }
-        if (!certs.some(c => c.name.toLowerCase() === 'chalecos')) {
-          certs.push({ name: 'Chalecos', value: 'Ilimitado' });
+
+        const vests = certs.find(c => c.name.toLowerCase() === 'chalecos');
+        if (!vests) {
+          certs.push({ name: 'Chalecos', value: '31-12-2026' });
+        } else if (String(vests.value || '').trim().toLowerCase() === 'ilimitado') {
+          vests.value = '31-12-2026';
         }
         return { ...ac, certificates: certs };
       });
@@ -848,6 +859,18 @@
     // ==================== HELPERS ====================
     const fmtKg = (n) => `${Number(n || 0).toLocaleString('es-ES')} kg`;
     const fmtT = (t) => `${Number(t || 0).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`;
+
+    function isoToDdMmYyyy(isoStr) {
+      const m = String(isoStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return '';
+      return `${m[3]}-${m[2]}-${m[1]}`;
+    }
+
+    function ddMmYyyyToIso(ddMmYyyyStr) {
+      const m = String(ddMmYyyyStr || '').trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      if (!m) return '';
+      return `${m[3]}-${m[2]}-${m[1]}`;
+    }
 
     function computeMinimumFuelToAlt(fw) {
       const finalRes = Number(fw.finalReserveFuelKg || 0);
@@ -1230,7 +1253,7 @@
       showAIValidationBox(current);
     }
 
-    // ==================== RENDER FLEET + ADD MORE ====================
+    // ==================== RENDER FLEET + ADD MORE WITH DATE PICKER ====================
     function renderFleet() {
       const listEl = document.getElementById('fleetListContainer');
       const detailEl = document.getElementById('fleetDetailContainer');
@@ -1323,11 +1346,20 @@
       renderFleet();
     }
 
+    function toggleNewCertDatePicker() {
+      const isUnlimited = document.getElementById('newCertUnlimitedCheck').checked;
+      const picker = document.getElementById('newCertDatePicker');
+      picker.disabled = isUnlimited;
+      picker.classList.toggle('opacity-50', isUnlimited);
+    }
+
     function openAddCertModal(reg) {
       selectedFleetReg = reg || selectedFleetReg;
-      document.getElementById('addCertSubtitle').textContent = `Aeronave ${selectedFleetReg} · Mismo formato y semáforo`;
+      document.getElementById('addCertSubtitle').textContent = `Aeronave ${selectedFleetReg} · Elige fecha en el calendario`;
       document.getElementById('newCertNameInput').value = '';
-      document.getElementById('newCertValueInput').value = '';
+      document.getElementById('newCertDatePicker').value = '2027-06-30';
+      document.getElementById('newCertUnlimitedCheck').checked = false;
+      toggleNewCertDatePicker();
       document.getElementById('addCertModal').classList.remove('hidden');
       document.getElementById('newCertNameInput').focus();
     }
@@ -1338,7 +1370,9 @@
 
     async function saveNewFleetCertificate() {
       const name = document.getElementById('newCertNameInput').value.trim();
-      const val = document.getElementById('newCertValueInput').value.trim() || 'Ilimitado';
+      const isUnlimited = document.getElementById('newCertUnlimitedCheck').checked;
+      const isoDate = document.getElementById('newCertDatePicker').value;
+      const val = isUnlimited ? 'Ilimitado' : (isoToDdMmYyyy(isoDate) || '31-12-2026');
       if (!name) return;
 
       const ac = fleetData.find(item => item.reg === selectedFleetReg);
@@ -1708,7 +1742,7 @@
             if (existing) {
               if (upd.value) existing.value = upd.value;
             } else {
-              ac.certificates.push({ name: upd.name, value: upd.value || 'Ilimitado' });
+              ac.certificates.push({ name: upd.name, value: upd.value || '31-12-2026' });
             }
           }
           selectedFleetReg = ac.reg;
@@ -1746,6 +1780,7 @@
       renderFlight();
       renderFleet();
       renderAirports();
+      updateStickyOffsets();
 
       window.addEventListener('resize', updateStickyOffsets);
       window.addEventListener('online', async () => {
