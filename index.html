@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly — EFB Dispatch, Fleet & Airports</title>
+  <title>Ready to Fly — EFB Dispatch, Fleet, Airports & Limitations</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -51,6 +51,9 @@
         </button>
         <button id="tabBtnAirports" onclick="switchTab('airports')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
           Aeropuertos
+        </button>
+        <button id="tabBtnLimitations" onclick="switchTab('limitations')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
+          Limitaciones
         </button>
         <button onclick="syncNowWithFirebase()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
           Sync Firebase
@@ -237,6 +240,67 @@
         <div class="lg:col-span-4 bg-panel border border-slate-800 rounded-2xl p-3 space-y-1.5" id="airportListContainer"></div>
         <div class="lg:col-span-8 bg-panel border border-slate-800 rounded-2xl p-5" id="airportDetailContainer"></div>
       </div>
+    </section>
+
+    <!-- ==================== TAB: LIMITACIONES ==================== -->
+    <section id="viewLimitations" class="hidden space-y-4">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-bold text-white">Limitaciones A330-243 (FCOM EC-ODP)</h2>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                RR Trent 772B-60 · MSN 988
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Indexado por Velocidades, Pesos, Temperaturas y Otros · Búsqueda instantánea en toda la sección.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative w-full sm:w-72">
+              <input
+                id="limSearchInput"
+                type="text"
+                oninput="onLimSearchInput(this.value)"
+                placeholder="Buscar: VLO, crosswind, EGT, 20000, fuel..."
+                class="w-full bg-slatebg border border-slate-700 rounded-xl pl-3 pr-8 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+              />
+              <button
+                type="button"
+                id="limClearSearchBtn"
+                onclick="clearLimSearch()"
+                class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white px-1"
+                title="Limpiar búsqueda"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-tabs Index -->
+        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-800/80">
+          <button id="limSubAll" onclick="setLimCategory('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition">
+            Todo
+          </button>
+          <button id="limSubSpeeds" onclick="setLimCategory('speeds')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slatebg text-slate-300 hover:text-white border border-slate-800 transition">
+            Velocidades
+          </button>
+          <button id="limSubWeights" onclick="setLimCategory('weights')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slatebg text-slate-300 hover:text-white border border-slate-800 transition">
+            Pesos
+          </button>
+          <button id="limSubTemps" onclick="setLimCategory('temps')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slatebg text-slate-300 hover:text-white border border-slate-800 transition">
+            Temperaturas
+          </button>
+          <button id="limSubOthers" onclick="setLimCategory('others')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slatebg text-slate-300 hover:text-white border border-slate-800 transition">
+            Otros
+          </button>
+        </div>
+      </div>
+
+      <div id="limitationsContentContainer" class="space-y-5 tabular-nums"></div>
     </section>
 
   </main>
@@ -1129,6 +1193,388 @@
     let activeAITimeoutId = null;
     let cancelledByUserAI = false;
 
+    // ==================== DATOS INDEXADOS DE LIMITACIONES (FCOM EC-ODP) ====================
+    let activeLimCategory = 'all';
+    let limSearchQuery = '';
+
+    const LIMITATIONS_BLOCKS = [
+      // -------- 1. VELOCIDADES --------
+      {
+        id: 'lim_speeds_max',
+        category: 'speeds',
+        title: 'Velocidades Máximas Operativas (VMO / MMO)',
+        badge: 'Speeds · General',
+        searchText: 'vmo mmo 330 kt 0.86 velocidad maxima operativa',
+        type: 'cards',
+        items: [
+          { label: 'VMO (Max Operating Speed)', value: '330 kt', note: 'Velocidad indicada máxima operativa' },
+          { label: 'MMO (Max Operating Mach)', value: 'M 0.86', note: 'Mach máximo operativo' }
+        ]
+      },
+      {
+        id: 'lim_speeds_flaps',
+        category: 'speeds',
+        title: 'Velocidades Máximas con Flaps / Slats Extendidos (VFE)',
+        badge: 'Speeds · Flaps / Slats',
+        searchText: 'flaps slats vfe conf 1 1+f 2 3 full 240 215 196 186 180 kt',
+        type: 'table',
+        headers: ['Configuración (CONF)', 'Indicador', 'Velocidad Máxima (VFE)', 'Observaciones'],
+        rows: [
+          ['CONF 1', '1', '240 kt', 'Solo Slats extendidos'],
+          ['CONF 1+F', '1+F', '215 kt', 'Slats + Flaps (retracción automática a 210 kt)'],
+          ['CONF 2', '2', '196 kt', 'Aproximación / Despegue'],
+          ['CONF 3', '3', '186 kt', 'Aproximación / Aterrizaje / Go-Around'],
+          ['CONF FULL', 'FULL', '180 kt', 'Aterrizaje']
+        ],
+        footnote: 'Altitud máxima con Slats / Flaps extendidos: 20.000 ft.'
+      },
+      {
+        id: 'lim_speeds_gear_other',
+        category: 'speeds',
+        title: 'Tren de Aterrizaje, Neumáticos, Ventanas y Limpiaparabrisas',
+        badge: 'Speeds · Landing Gear & Airframe',
+        searchText: 'landing gear vle vlo 250 kt 0.55 gravedad 200 kt tire speed 204 kt cockpit window 230 kt wipers limpiaparabrisas',
+        type: 'cards',
+        items: [
+          { label: 'VLE (Tren extendido)', value: '250 kt / M 0.55', note: 'Velocidad máxima con tren abajo y blocado' },
+          { label: 'VLO (Extensión / Retracción)', value: '250 kt / M 0.55', note: 'Operación normal del tren de aterrizaje' },
+          { label: 'Extensión por Gravedad', value: '200 kt máx.', note: 'Gravity Gear Extension' },
+          { label: 'Tire Speed (Neumáticos)', value: '204 kt GS', note: 'Velocidad máxima sobre el suelo de neumáticos' },
+          { label: 'Cockpit Window Open', value: '230 kt máx.', note: 'Con ambos packs OFF (no abrir en vuelo normal)' },
+          { label: 'Wipers (Limpiaparabrisas)', value: '230 kt máx.', note: 'Velocidad máxima de uso' }
+        ]
+      },
+      {
+        id: 'lim_speeds_vmc',
+        category: 'speeds',
+        title: 'Velocidades Mínimas de Control (VMCL / VMCG / VMCA)',
+        badge: 'Speeds · Minimum Control',
+        searchText: 'vmcl 118 kt vmcg vmca minimum control speeds altitud presion -2000 0 2000 4000 6000 8000 10000 12000 14000 15000',
+        type: 'table',
+        headers: ['Altitud Presión (ft)', 'VMCG (kt IAS)', 'VMCA (kt IAS)', 'VMCL (kt IAS)'],
+        rows: [
+          ['-2.000 ft', '118 kt', '114 kt', '118 kt'],
+          ['0 ft (SL)', '117 kt', '114 kt', '118 kt'],
+          ['2.000 ft', '116 kt', '113 kt', '118 kt'],
+          ['4.000 ft', '114 kt', '112 kt', '118 kt'],
+          ['6.000 ft', '113 kt', '111 kt', '118 kt'],
+          ['8.000 ft', '110 kt', '109 kt', '118 kt'],
+          ['10.000 ft', '107 kt', '106 kt', '118 kt'],
+          ['12.000 ft', '104 kt', '103 kt', '118 kt'],
+          ['14.000 ft', '100 kt', '100 kt', '118 kt'],
+          ['15.000 ft', '98 kt', '98 kt', '118 kt']
+        ],
+        footnote: 'VMCL constante: 118 kt (1 motor inoperativo, configuración de aterrizaje).'
+      },
+      {
+        id: 'lim_speeds_deflated_tires',
+        category: 'speeds',
+        title: 'Rodaje con Neumáticos Desinflados o Dañados (Taxi)',
+        badge: 'Speeds · FCTM/PR-AEP-LG',
+        searchText: 'taxi deflated damaged tires neumaticos desinflados reventon 7 kt 3 kt nws 30 grados',
+        type: 'cards',
+        items: [
+          { label: 'Máx. 1 neumático desinflado / tren', value: '7 kt en viraje', note: 'Considerando los tres trenes (no dañados)' },
+          { label: '2 neumáticos desinflados (mismo tren ppal.)', value: '3 kt · NWS ≤ 30°', note: 'Máximo un tren principal afectado' },
+          { label: 'Daño sospechado / Reventón', value: 'Inspección previa', note: 'Solicitar inspección antes de despejar pista o rodar; si tierra sospecha daño al tren, requiere mantenimiento' }
+        ]
+      },
+
+      // -------- 2. PESOS --------
+      {
+        id: 'lim_weights_struct',
+        category: 'weights',
+        title: 'Pesos Estructurales Máximos y Mínimo de Vuelo (EC-ODP)',
+        badge: 'Weights · Structural',
+        searchText: 'pesos max taxi 238900 mtow 238000 mlw 182000 mzfw 168000 min weight 116000 kg',
+        type: 'cards',
+        items: [
+          { label: 'Max Taxi Weight (MTW)', value: '238.900 kg', note: 'Peso máximo en plataforma / rodaje' },
+          { label: 'Max Takeoff Weight (MTOW)', value: '238.000 kg', note: 'Peso máximo estructural al despegue' },
+          { label: 'Max Landing Weight (MLW)', value: '182.000 kg', note: 'Peso máximo estructural al aterrizaje' },
+          { label: 'Max Zero Fuel Weight (MZFW)', value: '168.000 kg', note: 'Peso máximo sin combustible' },
+          { label: 'Minimum Flight Weight', value: '116.000 kg', note: 'Peso mínimo autorizado en vuelo' }
+        ]
+      },
+      {
+        id: 'lim_weights_notes',
+        category: 'weights',
+        title: 'Procedimientos Especiales de Peso (Overweight & Autoland)',
+        badge: 'Weights · Operational',
+        searchText: 'overweight landing aterrizaje sobrepeso autoland 123000 229 t toneladas',
+        type: 'cards',
+        items: [
+          { label: 'Overweight Landing', value: 'Permitido con proc.', note: 'Aterrizaje por encima de MLW (182.000 kg) autorizado aplicando procedimiento FCOM / QRH Overweight Landing' },
+          { label: 'Peso para Automatic Landing', value: '> 123.000 kg a < MLW', note: 'En condiciones excepcionales certificado hasta 229.000 kg (229 t)' }
+        ]
+      },
+
+      // -------- 3. TEMPERATURAS --------
+      {
+        id: 'lim_temps_env',
+        category: 'temps',
+        title: 'Envolvente Ambiental y Altitud vs OAT',
+        badge: 'Temperatures · Envelope',
+        searchText: 'temperatura tat -53 oat envolvente techo 41450 ft isa +35 +40',
+        type: 'table',
+        headers: ['Parámetro / Rango de Altitud', 'Límite de Temperatura', 'Detalle Operativo'],
+        rows: [
+          ['TAT Mínima en vuelo', '-53 °C', 'Temperatura Total del Aire mínima autorizada'],
+          ['Techo Máximo Certificado', '41.450 ft', 'Altitud máxima de operación'],
+          ['0 ft a 10.000 ft (T/O & LDG)', 'ISA +35 °C (hasta +50 °C)', 'Rango operativo en tierra y baja cota'],
+          ['10.000 ft a 25.000 ft', 'ISA +35 °C', 'Envolvente estándar en ascenso/descenso'],
+          ['25.000 ft a 41.450 ft', 'ISA +35 °C (reducción lineal en techo)', 'Verificar envolvente en altitudes máximas']
+        ]
+      },
+      {
+        id: 'lim_temps_fuel',
+        category: 'temps',
+        title: 'Límites de Temperatura de Combustible (Fuel)',
+        badge: 'Temperatures · Fuel',
+        searchText: 'fuel temperatura maxima +55 +49 minima jet a1 jet a jp8 jet b jp4 inner outer trim tank',
+        type: 'table',
+        headers: ['Condición / Tipo de Combustible', 'Temperatura Límite', 'Tanques / Notas'],
+        rows: [
+          ['Temperatura Máxima (Jet A / Jet A1 / JP8)', '+55 °C', 'En todos los tanques'],
+          ['Temperatura Máxima (Jet B / JP4)', '+49 °C', 'En todos los tanques'],
+          ['Mínima — Jet A1', '-43 °C (Inner) / -40 °C (Outer & Trim)', 'Punto congelación nominal -47 °C'],
+          ['Mínima — Jet A', '-36 °C (Inner) / -33 °C (Outer & Trim)', 'Punto congelación nominal -40 °C'],
+          ['Mínima — JP8', '-43 °C (Inner) / -40 °C (Outer & Trim)', 'Punto congelación nominal -47 °C'],
+          ['Mínima — Jet B / JP4', '-46 °C (Inner) / -43 °C (Outer & Trim)', 'Punto congelación nominal -50 °C']
+        ],
+        footnote: 'Si la temperatura de fuel en tanque alcanza el mínimo autorizado, descender a aire más cálido.'
+      },
+      {
+        id: 'lim_temps_eng_apu',
+        category: 'temps',
+        title: 'Límites Térmicos de Motores (RR Trent 772B-60) y APU',
+        badge: 'Temperatures · Engines & APU EGT / Oil',
+        searchText: 'egt 920 900 850 700 1250 650 aceite oil 190 50 temperatura arranque to-ga mct oei apu',
+        type: 'table',
+        headers: ['Sistema / Régimen', 'Temperatura Límite', 'Duración / Condición'],
+        rows: [
+          ['Motor — T/O & GA (AEO)', '920 °C / 900 °C', '920 °C máx. 20 s · 900 °C máx. 5 min'],
+          ['Motor — T/O & GA (OEI - 1 motor)', '900 °C', 'Máximo 10 min'],
+          ['Motor — MCT (Max Continuous)', '850 °C', 'Continuo'],
+          ['Motor — Arranque en Tierra', '700 °C', 'EGT máxima durante encendido en tierra'],
+          ['Motor — Arranque en Vuelo', '850 °C', 'EGT máxima durante reencendido en vuelo'],
+          ['Aceite Motor — Máxima', '190 °C', 'Temperatura máxima de aceite'],
+          ['Aceite Motor — Mínima Despegue', '50 °C', 'Temperatura mínima antes de aplicar potencia T/O'],
+          ['APU — EGT Arranque', '1.250 °C', 'Pico máximo durante arranque de APU'],
+          ['APU — EGT Continuo', '650 °C', 'Operación continua']
+        ]
+      },
+
+      // -------- 4. OTROS --------
+      {
+        id: 'lim_others_wind_rwy',
+        category: 'others',
+        title: 'Viento y Pista (Crosswind, Pendiente, Ancho y RWYCC)',
+        badge: 'Otros · Wind & Runway',
+        searchText: 'viento pista crosswind 32 kt 45 kt pendiente 2% ancho 45 m rwycc 5 4 3 2 airep cat ii iii gls 35 10 20 kt',
+        type: 'cards',
+        items: [
+          { label: 'Crosswind Máx. Despegue', value: '32 kt', note: 'Límite AFM y operación motor en tierra (incluye ráfagas)' },
+          { label: 'Crosswind Máx. Aterrizaje', value: '45 kt', note: 'Máximo demostrado en pista seca (incluye ráfagas)' },
+          { label: 'Viento Máx. ILS CAT II/III & GLS CAT I', value: '35 kt cara · 10 kt cola · 20 kt cruzado', note: 'Límites de viento para aproximaciones de precisión LVO' },
+          { label: 'Pendiente Media y Ancho Pista', value: '±2 % · 45 m', note: 'Ancho nominal de pista 45 m' }
+        ]
+      },
+      {
+        id: 'lim_others_rwycc_table',
+        category: 'others',
+        title: 'Tabla RWYCC — Vientos Máximos Despegue y Aterrizaje',
+        badge: 'Otros · RWYCC',
+        searchText: 'rwycc 5 4 3 2 good medium poor airep level crosswind viento cruzado',
+        type: 'table',
+        headers: ['RWYCC', 'AIREP / Condición', 'Crosswind Máx. T/O', 'Crosswind Máx. LDG'],
+        rows: [
+          ['5', 'GOOD (Wet / Slush < 3 mm)', '32 kt', '38 kt'],
+          ['4', 'GOOD TO MEDIUM (Compacted Snow ≤ -15°C)', '29 kt', '29 kt'],
+          ['3', 'MEDIUM (Dry/Wet Snow, Slush)', '25 kt', '25 kt'],
+          ['2', 'MEDIUM TO POOR (Standing Water / Slush > 3 mm)', '15 kt', '15 kt']
+        ],
+        footnote: 'RWYCC 1 (POOR) y 0 (LESS THAN POOR / Hielo mojado): Operaciones prohibidas.'
+      },
+      {
+        id: 'lim_others_press',
+        category: 'others',
+        title: 'Presurización de Cabina',
+        badge: 'Otros · Cabin Pressurization',
+        searchText: 'presurizacion cabina 9.25 psi -0.73 psi 8.85 psi safety relief valve 41450 15000 14000 8000 -2000 7460 ft 2.5 h',
+        type: 'cards',
+        items: [
+          { label: 'Presión Diferencial Positiva Máx.', value: '+9.25 PSI', note: 'Límite estructural diferencial positiva' },
+          { label: 'Presión Diferencial Negativa Máx.', value: '-0.73 PSI', note: 'Límite estructural diferencial negativa' },
+          { label: 'Safety Relief Valves', value: '8.85 PSI', note: 'Calibración de válvulas de alivio de seguridad' },
+          { label: 'Altitud Cabina en Vuelos > 2.5 h', value: '7.460 ft máx.', note: 'Altitud máx. de cabina normal 8.000 ft (techo 41.450 ft; pista T/O-LDG -2.000 ft a 14.000/15.000 ft; tolerancia ±7 hPa / 0.1 PSI)' }
+        ]
+      },
+      {
+        id: 'lim_others_afs',
+        category: 'others',
+        title: 'AFS, Aproximaciones CAT II/III y Automatic Landing',
+        badge: 'Otros · AFS & Autoland',
+        searchText: 'afs autopilot cat ii dh 100 80 ft sa cat ii hud cat iii fail passive 50 ft fail operational ah 200 rvr 75 engine out conf 3 1000 ft autoland 9200 ft',
+        type: 'table',
+        headers: ['Operación / Aproximación', 'Mínimos / Límites', 'Condiciones'],
+        rows: [
+          ['CAT II', 'DH 100 ft', 'Desconexión manual del AP a ≤ 80 ft AGL'],
+          ['SA CAT II (Special Authorization)', 'DH 100 ft', 'Requiere HUD o Autoland operativo'],
+          ['CAT III Fail Passive', 'DH 50 ft', 'Autoland obligatorio'],
+          ['CAT III Fail Operational', 'AH 200 ft · No DH (RVR 75 m)', 'Rollout automático operativo'],
+          ['Aproximación Engine-Out (1 motor)', 'CONF 3 antes de 1.000 ft', 'Configuración estabilizada antes de 1.000 ft AGL'],
+          ['Automatic Landing (Autoland)', 'CONF 3 y CONF FULL · Elev. < 9.200 ft', 'Pista seca o mojada · Peso > 123.000 kg hasta < MLW (excepción 229 t)']
+        ]
+      },
+      {
+        id: 'lim_others_eng_apu_fctl',
+        category: 'others',
+        title: 'Motores (N1/N2/N3, Aceite, Starter, Reverse), APU y F_CTL',
+        badge: 'Otros · Powerplant, APU & F_CTL',
+        searchText: 'n1 99 n2 103.3 n3 100 aceite 15 qt 6 qt 0.7 25 psi starter 5 min 3+3+1 30 min reverse 70 kt apu 3 arranques 60 min 107% bleed 20000 22500 17500 f_ctl slats flaps 20000 ft',
+        type: 'cards',
+        items: [
+          { label: 'Velocidades de Eje (Shaft Speeds)', value: 'N1 99% · N2 103,3% · N3 100%', note: 'Límites máximos de RPM del motor' },
+          { label: 'Aceite Motor (Cantidad y Presión)', value: '15 qt (o 6 + 0,7 qt/h) · ≥ 25 PSI', note: 'Cantidad mínima antes de despacho y presión mínima' },
+          { label: 'Starter Motor (Ciclos)', value: '5 min cont. o 3+3+1 min', note: 'Con 30 min de enfriamiento; sin running engagement > 10% N3 en tierra o > 30% N3 en vuelo' },
+          { label: 'Reverse Thrust', value: 'Prohibida en vuelo · No < 70 kt', note: 'Máxima reversa no debe usarse por debajo de 70 kt (idle reverse hasta parada); prohibido backing' },
+          { label: 'APU — Arranques y N máx.', value: '3 arranques / 60 min · N 107%', note: 'Techo APU 41.450 ft; arranque batería 25.000 ft; Jet B/JP4 25.000 ft; tierra 14.600 ft' },
+          { label: 'APU Bleed (Altitudes Máx.)', value: '20.000 ft arranque · 22.500 ft 1 pack', note: '17.500 ft con 2 packs · Prohibido uso de APU bleed para Wing Anti-Ice' },
+          { label: 'F_CTL — Slats / Flaps Extendidos', value: '20.000 ft máx.', note: 'Altitud máxima de vuelo con superficies hipersustentadoras extendidas' }
+        ]
+      },
+      {
+        id: 'lim_others_fuel_imbalance',
+        category: 'others',
+        title: 'Maximum Allowed Fuel Imbalance (Desequilibrio Máximo)',
+        badge: 'Otros · Fuel Imbalance',
+        searchText: 'fuel imbalance desequilibrio inner outer tank 3000 1500 kg',
+        type: 'table',
+        headers: ['Tanques', 'Desequilibrio Máximo Permitido', 'Condiciones / Notas'],
+        rows: [
+          ['Inner Tanks (T/O, Vuelo y LDG)', '3.000 kg (hasta 1.500 kg en tanques llenos)', 'Variación lineal entre cantidad en tanque más pesado y desequilibrio permitido'],
+          ['Outer Tanks (T/O, Vuelo y LDG)', '1.500 kg (0 kg si Inner < 3.500 kg)', 'Transferencia automática Outer → Inner cuando Inner baja de ~3.500 kg']
+        ],
+        footnote: 'Consultar gráfico FCOM LIM-FUEL para valores intermedios de variación lineal.'
+      }
+    ];
+
+    function setLimCategory(cat) {
+      activeLimCategory = cat;
+      const map = {
+        all: 'limSubAll',
+        speeds: 'limSubSpeeds',
+        weights: 'limSubWeights',
+        temps: 'limSubTemps',
+        others: 'limSubOthers'
+      };
+      const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white transition';
+      const inactiveCls = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slatebg text-slate-300 hover:text-white border border-slate-800 transition';
+      for (const [k, btnId] of Object.entries(map)) {
+        const el = document.getElementById(btnId);
+        if (el) el.className = (k === cat) ? activeCls : inactiveCls;
+      }
+      renderLimitations();
+    }
+
+    function onLimSearchInput(val) {
+      limSearchQuery = String(val || '').trim().toLowerCase();
+      const clearBtn = document.getElementById('limClearSearchBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !limSearchQuery);
+      renderLimitations();
+    }
+
+    function clearLimSearch() {
+      const inp = document.getElementById('limSearchInput');
+      if (inp) inp.value = '';
+      onLimSearchInput('');
+    }
+
+    function renderLimitations() {
+      const container = document.getElementById('limitationsContentContainer');
+      if (!container) return;
+
+      const filtered = LIMITATIONS_BLOCKS.filter(block => {
+        const catMatch = activeLimCategory === 'all' || block.category === activeLimCategory;
+        if (!catMatch) return false;
+        if (!limSearchQuery) return true;
+        const haystack = [
+          block.title,
+          block.badge,
+          block.searchText || '',
+          block.footnote || '',
+          ...(block.items ? block.items.map(i => `${i.label} ${i.value} ${i.note || ''}`) : []),
+          ...(block.rows ? block.rows.map(r => r.join(' ')) : [])
+        ].join(' ').toLowerCase();
+        return haystack.includes(limSearchQuery);
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="bg-panel border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">
+            No se encontraron limitaciones para "<span class="text-white font-semibold">${limSearchQuery}</span>" en esta categoría.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map(block => {
+        let bodyHtml = '';
+        if (block.type === 'cards') {
+          bodyHtml = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              ${block.items.map(item => `
+                <div class="bg-slatebg border border-slate-800/90 rounded-xl p-3.5 flex flex-col justify-between">
+                  <div>
+                    <div class="text-xs text-slate-400">${item.label}</div>
+                    <div class="text-base font-bold text-white mt-1">${item.value}</div>
+                  </div>
+                  ${item.note ? `<div class="text-[11px] text-slate-400 mt-1.5 pt-1.5 border-t border-slate-800/70">${item.note}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else if (block.type === 'table') {
+          bodyHtml = `
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slatebg border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                    ${block.headers.map(h => `<th class="py-2.5 px-3 font-bold">${h}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80 bg-slatebg/40">
+                  ${block.rows.map(row => `
+                    <tr class="hover:bg-panel2/60 transition">
+                      ${row.map((cell, idx) => `
+                        <td class="py-2.5 px-3 ${idx === 0 ? 'font-semibold text-white' : (idx === 1 || idx === 2 ? 'font-mono font-bold text-sky-300' : 'text-slate-300')}">
+                          ${cell}
+                        </td>
+                      `).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            ${block.footnote ? `<p class="text-[11px] text-amber-300/90 mt-2.5">${block.footnote}</p>` : ''}
+          `;
+        }
+
+        return `
+          <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-sky-400">${block.title}</h3>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slatebg border border-slate-800 text-slate-400">
+                ${block.badge}
+              </span>
+            </div>
+            ${bodyHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
     // ==================== LOCAL + FIREBASE PERSISTENCE ====================
     function isEditableEquipmentName(name) {
       const n = String(name || '').trim().toLowerCase();
@@ -1712,6 +2158,7 @@
       document.getElementById('viewFlight').classList.toggle('hidden', tab !== 'flight');
       document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
       document.getElementById('viewAirports').classList.toggle('hidden', tab !== 'airports');
+      document.getElementById('viewLimitations').classList.toggle('hidden', tab !== 'limitations');
 
       const activeCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition';
       const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
@@ -1719,10 +2166,12 @@
       document.getElementById('tabBtnFlight').className = tab === 'flight' ? activeCls : inactiveCls;
       document.getElementById('tabBtnFleet').className = tab === 'fleet' ? activeCls : inactiveCls;
       document.getElementById('tabBtnAirports').className = tab === 'airports' ? activeCls : inactiveCls;
+      document.getElementById('tabBtnLimitations').className = tab === 'limitations' ? activeCls : inactiveCls;
 
       updateStickyOffsets();
       if (tab === 'fleet') renderFleet();
       if (tab === 'airports') renderAirports();
+      if (tab === 'limitations') renderLimitations();
     }
 
     // ==================== FLIGHT SELECTOR & CRUD ====================
@@ -3453,7 +3902,8 @@ Omite únicamente los campos que no aparezcan en la imagen, y aplica cualquier i
       renderFlight();
       renderFleet();
       renderAirports();
-      if (savedTab === 'fleet' || savedTab === 'airports' || savedTab === 'flight') {
+      renderLimitations();
+      if (savedTab === 'fleet' || savedTab === 'airports' || savedTab === 'flight' || savedTab === 'limitations') {
         switchTab(savedTab);
       }
       updateStickyOffsets();
