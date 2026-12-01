@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly — EFB Dispatch & Fleet</title>
+  <title>Ready to Fly — EFB Dispatch, Fleet & Airports</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -43,17 +43,20 @@
               Local listo
             </span>
           </div>
-          <p class="text-xs text-slate-400">EFB · Flight Dispatch & Fleet · Local + Firebase RTDB</p>
+          <p class="text-xs text-slate-400">EFB · Flight Dispatch, Fleet & Airports · Local + Firebase RTDB</p>
         </div>
       </div>
 
       <!-- Navigation Tabs -->
       <nav class="flex flex-wrap items-center gap-1.5 bg-slatebg p-1 rounded-xl border border-slate-800">
-        <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
+        <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
           Vuelos
         </button>
-        <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
+        <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
           Flota
+        </button>
+        <button id="tabBtnAirports" onclick="switchTab('airports')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
+          Aeropuertos
         </button>
         <button onclick="syncNowWithFirebase()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
           Sync Firebase
@@ -173,12 +176,12 @@
     <section id="viewFleet" class="hidden space-y-4">
       <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold text-white">Flota (13 Aeronaves · Solo Lectura)</h2>
+          <h2 class="text-base font-bold text-white">Flota (13 Aeronaves)</h2>
           <p class="text-xs text-slate-400">
-            Pulsa una matrícula para desplegar su ficha. Semáforo:
+            Pulsa una matrícula para ver su ficha. Semáforo:
             <span class="text-emerald-400 font-semibold">Verde</span> (más de 15 días),
             <span class="text-amber-300 font-semibold">Amarillo</span> (15 días o menos),
-            <span class="text-rose-400 font-semibold">Rojo</span> (caducado). Sin edición ni checks.
+            <span class="text-rose-400 font-semibold">Rojo</span> (caducado).
           </p>
         </div>
         <button onclick="openAIModal('fleet')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
@@ -192,7 +195,150 @@
       </div>
     </section>
 
+    <!-- ==================== TAB: AEROPUERTOS ==================== -->
+    <section id="viewAirports" class="hidden space-y-4">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
+          <p class="text-xs text-slate-400">
+            Los dispatches actualizan los datos operativos; tus notas añadidas a mano nunca se sobrescriben.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
+            + Añadir Aeropuerto
+          </button>
+          <button onclick="openAIModal('airports')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
+            Actualizar desde Foto (IA)
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-4 bg-panel border border-slate-800 rounded-2xl p-3 space-y-1.5" id="airportListContainer"></div>
+        <div class="lg:col-span-8 bg-panel border border-slate-800 rounded-2xl p-5" id="airportDetailContainer"></div>
+      </div>
+    </section>
+
   </main>
+
+  <!-- ==================== MODAL: AÑADIR CAMPO A AERONAVE ==================== -->
+  <div id="addCertModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Añadir Campo a Aeronave</h3>
+          <p id="addCertSubtitle" class="text-xs text-slate-400">Mismo formato y semáforo</p>
+        </div>
+        <button onclick="closeAddCertModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Nombre del campo / equipo</label>
+          <input id="newCertNameInput" type="text" placeholder="Ej: Botiquín médico, Balsa salvavidas..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Fecha (DD-MM-YYYY) o "Ilimitado"</label>
+          <input id="newCertValueInput" type="text" placeholder="Ej: 15-05-2027 o Ilimitado" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddCertModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          Cancelar
+        </button>
+        <button onclick="saveNewFleetCertificate()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AÑADIR / ACTUALIZAR AEROPUERTO ==================== -->
+  <div id="addAirportModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Añadir / Actualizar Aeropuerto</h3>
+          <p class="text-xs text-slate-400">Actualiza datos operativos conservando tus notas manuales</p>
+        </div>
+        <button onclick="closeAddAirportModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">ICAO</label>
+          <input id="newAptIcao" type="text" maxlength="4" placeholder="Ej: SKBO, LEMD, SBGR" class="w-full uppercase bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Elevación</label>
+          <input id="newAptElev" type="text" placeholder="Ej: 8.358 ft" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Categoría</label>
+          <input id="newAptCat" type="text" placeholder="Ej: B4 (A330-200 / A330-300)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Horas Operativas</label>
+          <input id="newAptHours" type="text" placeholder="Ej: H24" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div class="sm:col-span-2">
+          <label class="block font-semibold text-slate-300 mb-1">Pistas</label>
+          <input id="newAptRunways" type="text" placeholder="Ej: RWY 14R/32L · RWY 14L/32R" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          Cancelar
+        </button>
+        <button onclick="saveNewAirport()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
+          Guardar Aeropuerto
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NOTAS DE AEROPUERTO ==================== -->
+  <div id="airportNotesModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="notesModalTitle" class="text-base font-bold text-white">Notas del Aeropuerto</h3>
+          <p class="text-xs text-slate-400">Notas manuales protegidas · Guardadas en local y en Firebase</p>
+        </div>
+        <button onclick="closeAirportNotesModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="toggleNewNoteForm()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          Añadir
+        </button>
+      </div>
+
+      <div id="newNoteFormBox" class="hidden bg-slatebg border border-emerald-500/30 rounded-xl p-3.5 space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-emerald-300 mb-1">Título</label>
+          <input id="noteTitleInput" type="text" placeholder="Título de la nota..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
+        </div>
+        <div>
+          <label class="block font-semibold text-emerald-300 mb-1">Texto</label>
+          <textarea id="noteBodyInput" rows="3" placeholder="Escribe la nota operativa..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button onclick="toggleNewNoteForm(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+            Cancelar
+          </button>
+          <button onclick="saveAirportNote()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+            Guardar Nota
+          </button>
+        </div>
+      </div>
+
+      <div id="airportNotesList" class="space-y-2.5"></div>
+    </div>
+  </div>
 
   <!-- ==================== MODAL: IA FOTO (GOOGLE AI STUDIO) ==================== -->
   <div id="aiModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -223,8 +369,9 @@
         <div>
           <label class="block text-xs font-semibold text-slate-300 mb-1">Destino de actualización</label>
           <select id="aiTargetSelect" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
-            <option value="flight">Vuelo activo (Datos Dispatch / Aeropuertos)</option>
-            <option value="fleet">Flota (Certificados de aeronave)</option>
+            <option value="flight">Vuelo activo (Datos Dispatch)</option>
+            <option value="fleet">Flota (Certificados / Equipos de aeronave)</option>
+            <option value="airports">Aeropuertos (Actualizar datos de aeropuertos)</option>
           </select>
         </div>
         <div>
@@ -239,7 +386,7 @@
 
       <div>
         <label class="block text-xs font-semibold text-slate-300 mb-1">Instrucción adicional (opcional)</label>
-        <input id="aiExtraNote" type="text" placeholder="Ej: Actualiza seguro de EC-ODP o elevación de SKBO..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        <input id="aiExtraNote" type="text" placeholder="Ej: Actualiza seguro de EC-ODP o datos de SKBO..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
       </div>
 
       <div class="flex justify-end gap-2 pt-1">
@@ -273,195 +420,89 @@
     // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
-    const STATE_STORAGE_KEY = 'rtf_offline_state_v1';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v3';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
+    function makeBaseCertificates(arcDate, insuranceDate) {
+      return [
+        { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+        { name: 'Certificado de Matrícula', value: '30-04-2032' },
+        { name: 'Revisión de Aeronavegabilidad (ARC)', value: arcDate },
+        { name: 'Seguro Aeronave', value: insuranceDate },
+        { name: 'Niveles de Ruido', value: 'Ilimitado' },
+        { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+        { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' },
+        { name: 'Desfibrilador', value: 'Ilimitado' },
+        { name: 'Chalecos', value: 'Ilimitado' }
+      ];
+    }
+
     const DEFAULT_FLEET_DATA = [
-      {
-        reg: 'EC-MAJ',
-        model: 'A330',
-        statusNote: 'Operativa GOL (GIG-LIS-GIG) · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '18-09-2031' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '14-12-2026' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NBN',
-        model: 'A330',
-        statusNote: 'Operativa AVIANCA · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '22-03-2032' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '10-12-2026' },
-          { name: 'Seguro Aeronave', value: '01-07-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NCK',
-        model: 'A330',
-        statusNote: 'Operativa LATAM / ETIHAD · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '05-06-2030' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '20-05-2027' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NHM',
-        model: 'A330',
-        statusNote: 'Operativa AIR CARAIBES / SAUDIA / AVIANCA · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '11-11-2031' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '04-12-2026' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NOF',
-        model: 'A330',
-        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '19-01-2031' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '28-04-2027' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NOG',
-        model: 'A330',
-        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '19-01-2031' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '12-03-2027' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NTX',
-        model: 'A330',
-        statusNote: 'Operativa AVIANCA · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '09-08-2030' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '22-02-2027' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NUI',
-        model: 'A330',
-        statusNote: 'Operativa LATAM / LATAM COLOMBIA · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '14-02-2031' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '19-01-2027' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-NYJ',
-        model: 'A330',
-        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '27-07-2031' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '05-04-2027' },
-          { name: 'Seguro Aeronave', value: '15-08-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-ODP',
-        model: 'A330-243',
-        statusNote: 'MSN 988 · RR TRENT 772B-60 · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '30-04-2032' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '30-04-2027' },
-          { name: 'Seguro Aeronave', value: '16-06-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC', value: 'Ilimitado' },
-          { name: 'Lista de Matrícula', value: 'Ilimitado' },
-          { name: 'CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-ODQ',
-        model: 'A330',
-        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '12-10-2032' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '18-03-2027' },
-          { name: 'Seguro Aeronave', value: '16-06-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-ODR',
-        model: 'A330',
-        statusNote: 'Operativa TUI / SAUDIA / SURINAM · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '12-10-2032' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '25-11-2026' },
-          { name: 'Seguro Aeronave', value: '16-06-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      },
-      {
-        reg: 'EC-ORP',
-        model: 'A330',
-        statusNote: 'Flota Wamos Air · Solo lectura',
-        certificates: [
-          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
-          { name: 'Certificado de Matrícula', value: '03-05-2032' },
-          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '15-05-2027' },
-          { name: 'Seguro Aeronave', value: '16-06-2027' },
-          { name: 'Niveles de Ruido', value: 'Ilimitado' },
-          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
-          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
-        ]
-      }
+      { reg: 'EC-MAJ', model: 'A330', statusNote: 'Operativa GOL (GIG-LIS-GIG)', certificates: makeBaseCertificates('14-12-2026', '15-08-2027') },
+      { reg: 'EC-NBN', model: 'A330', statusNote: 'Operativa AVIANCA', certificates: makeBaseCertificates('10-12-2026', '01-07-2027') },
+      { reg: 'EC-NCK', model: 'A330', statusNote: 'Operativa LATAM / ETIHAD', certificates: makeBaseCertificates('20-05-2027', '15-08-2027') },
+      { reg: 'EC-NHM', model: 'A330', statusNote: 'Operativa AIR CARAIBES / SAUDIA / AVIANCA', certificates: makeBaseCertificates('04-12-2026', '15-08-2027') },
+      { reg: 'EC-NOF', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('28-04-2027', '15-08-2027') },
+      { reg: 'EC-NOG', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('12-03-2027', '15-08-2027') },
+      { reg: 'EC-NTX', model: 'A330', statusNote: 'Operativa AVIANCA', certificates: makeBaseCertificates('22-02-2027', '15-08-2027') },
+      { reg: 'EC-NUI', model: 'A330', statusNote: 'Operativa LATAM / LATAM COLOMBIA', certificates: makeBaseCertificates('19-01-2027', '15-08-2027') },
+      { reg: 'EC-NYJ', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('05-04-2027', '15-08-2027') },
+      { reg: 'EC-ODP', model: 'A330-243', statusNote: 'MSN 988 · RR TRENT 772B-60', certificates: makeBaseCertificates('30-04-2027', '16-06-2027') },
+      { reg: 'EC-ODQ', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('18-03-2027', '16-06-2027') },
+      { reg: 'EC-ODR', model: 'A330', statusNote: 'Operativa TUI / SAUDIA / SURINAM', certificates: makeBaseCertificates('25-11-2026', '16-06-2027') },
+      { reg: 'EC-ORP', model: 'A330', statusNote: 'Flota Wamos Air', certificates: makeBaseCertificates('15-05-2027', '16-06-2027') }
     ];
+
+    const DEFAULT_AIRPORTS_DATA = {
+      SBGR: {
+        icao: 'SBGR',
+        elevation: '2.461 ft',
+        category: 'B2 (A330-200 / A330-300)',
+        opHours: 'H24',
+        runways: 'RWY 10R/28L (LVO RWY 10R, ILS CAT I RWY 28L, PCR MTOW) · RWY 10L/28R (LVO RWY 10L, ILS CAT I RWY 28R, PCR MTOW)',
+        manualNotes: []
+      },
+      SKBO: {
+        icao: 'SKBO',
+        elevation: '8.358 ft',
+        category: 'B4 (A330-200 / A330-300)',
+        opHours: 'H24 (restricciones nocturnas/franjas RWY 14/32 según horario Z)',
+        runways: 'RWY 14R/32L (LVO RWY 14R, RNAV/RNP RWY 32L, PCR MTOW) · RWY 14L/32R (LVO RWY 14L, RNAV/RNP RWY 32R, PCR MTOW)',
+        manualNotes: []
+      },
+      SKCL: {
+        icao: 'SKCL',
+        elevation: '3.150 ft',
+        category: 'B2 (A330-200 / A330-300)',
+        opHours: 'H24',
+        runways: 'RWY 02/20 (ILS CAT I RWY 02, RNAV/RNP RWY 20, PCN MTOW)',
+        manualNotes: []
+      },
+      SBCY: {
+        icao: 'SBCY',
+        elevation: '692 ft',
+        category: 'B1 (A330-200 / A330-300)',
+        opHours: 'H24 (Cat 7 1300-2359Z; ver notas OP-405A)',
+        runways: 'RWY 17/35 (A332 PCR 222.881 kg)',
+        manualNotes: []
+      },
+      SBPV: {
+        icao: 'SBPV',
+        elevation: '290 ft',
+        category: 'B1 (A330-200 / A330-300)',
+        opHours: 'H24',
+        runways: 'RWY 01/19 (PCR MTOW)',
+        manualNotes: []
+      },
+      SPQT: {
+        icao: 'SPQT',
+        elevation: '305 ft',
+        category: 'B1 (A330-200 / A330-300)',
+        opHours: 'H24',
+        runways: 'RWY 06/24 (A332 PCR 224.456 kg)',
+        manualNotes: []
+      }
+    };
 
     const DEFAULT_FLIGHTS_DATA = {
       ARE4908: {
@@ -572,8 +613,10 @@
 
     let activeFlightKey = 'ARE4908';
     let selectedFleetReg = 'EC-ODP';
+    let selectedAirportIcao = 'SBGR';
     let flightsData = JSON.parse(JSON.stringify(DEFAULT_FLIGHTS_DATA));
     let fleetData = JSON.parse(JSON.stringify(DEFAULT_FLEET_DATA));
+    let airportsData = JSON.parse(JSON.stringify(DEFAULT_AIRPORTS_DATA));
     let updatedAt = 0;
 
     let currentPhotoBase64 = null;
@@ -581,15 +624,111 @@
     let pendingAIProposal = null;
 
     // ==================== LOCAL + FIREBASE PERSISTENCE ====================
+    function ensureFleetHasBaseEquipment(list) {
+      return list.map(ac => {
+        const certs = Array.isArray(ac.certificates) ? [...ac.certificates] : [];
+        if (!certs.some(c => c.name.toLowerCase() === 'desfibrilador')) {
+          certs.push({ name: 'Desfibrilador', value: 'Ilimitado' });
+        }
+        if (!certs.some(c => c.name.toLowerCase() === 'chalecos')) {
+          certs.push({ name: 'Chalecos', value: 'Ilimitado' });
+        }
+        return { ...ac, certificates: certs };
+      });
+    }
+
+    // Actualiza datos operativos de aeropuertos desde dispatch/captura sin sobrescribir notas manuales
+    function applyDispatchAirportUpdates(currentMap, incomingMap, options = { keepExistingManualNotes: true }) {
+      const next = JSON.parse(JSON.stringify(currentMap || {}));
+      if (!incomingMap || typeof incomingMap !== 'object') return next;
+
+      for (const [icaoRaw, info] of Object.entries(incomingMap)) {
+        if (!info || typeof info !== 'object') continue;
+        const icao = String(info.icao || icaoRaw || '').trim().toUpperCase();
+        if (!icao) continue;
+
+        const prev = next[icao] || {
+          icao,
+          elevation: '',
+          category: '',
+          opHours: '',
+          runways: '',
+          manualNotes: []
+        };
+
+        const preservedManualNotes = options.keepExistingManualNotes
+          ? (Array.isArray(prev.manualNotes) ? prev.manualNotes : [])
+          : [];
+
+        next[icao] = {
+          icao,
+          elevation: Object.prototype.hasOwnProperty.call(info, 'elevation') && info.elevation !== undefined
+            ? info.elevation
+            : prev.elevation,
+          category: Object.prototype.hasOwnProperty.call(info, 'category') && info.category !== undefined
+            ? info.category
+            : prev.category,
+          opHours: Object.prototype.hasOwnProperty.call(info, 'opHours') && info.opHours !== undefined
+            ? info.opHours
+            : prev.opHours,
+          runways: Object.prototype.hasOwnProperty.call(info, 'runways') && info.runways !== undefined
+            ? info.runways
+            : prev.runways,
+          manualNotes: preservedManualNotes
+        };
+      }
+      return next;
+    }
+
+    function mergeManualNotesOnly(baseMap, incomingMap) {
+      const next = JSON.parse(JSON.stringify(baseMap || {}));
+      if (!incomingMap || typeof incomingMap !== 'object') return next;
+
+      for (const [icaoRaw, info] of Object.entries(incomingMap)) {
+        const icao = String(info?.icao || icaoRaw || '').trim().toUpperCase();
+        if (!icao || !next[icao]) continue;
+        const existing = Array.isArray(next[icao].manualNotes) ? next[icao].manualNotes : [];
+        const incoming = Array.isArray(info?.manualNotes) ? info.manualNotes : (Array.isArray(info?.notes) ? info.notes : []);
+        const mapById = new Map();
+        for (const n of existing) mapById.set(n.id || `${n.title}__${n.text}`, n);
+        for (const n of incoming) {
+          if (n && (n.title || n.text)) {
+            mapById.set(n.id || `${n.title}__${n.text}`, n);
+          }
+        }
+        next[icao].manualNotes = Array.from(mapById.values());
+      }
+      return next;
+    }
+
+    function buildFullSnapshot() {
+      return {
+        activeFlightKey,
+        selectedFleetReg,
+        selectedAirportIcao,
+        updatedAt,
+        flights: flightsData,
+        fleet: fleetData,
+        airports: airportsData
+      };
+    }
+
     function loadLocalState() {
       try {
         const raw = localStorage.getItem(STATE_STORAGE_KEY);
         if (!raw) return false;
         const parsed = JSON.parse(raw);
         if (parsed.flights && Object.keys(parsed.flights).length) flightsData = parsed.flights;
-        if (Array.isArray(parsed.fleet) && parsed.fleet.length) fleetData = parsed.fleet;
+        if (Array.isArray(parsed.fleet) && parsed.fleet.length) {
+          fleetData = ensureFleetHasBaseEquipment(parsed.fleet);
+        }
+        airportsData = applyDispatchAirportUpdates(DEFAULT_AIRPORTS_DATA, parsed.airports, { keepExistingManualNotes: true });
+        airportsData = mergeManualNotesOnly(airportsData, parsed.airports);
         if (parsed.activeFlightKey && flightsData[parsed.activeFlightKey]) activeFlightKey = parsed.activeFlightKey;
         if (parsed.selectedFleetReg) selectedFleetReg = parsed.selectedFleetReg;
+        if (parsed.selectedAirportIcao && airportsData[parsed.selectedAirportIcao]) {
+          selectedAirportIcao = parsed.selectedAirportIcao;
+        }
         updatedAt = Number(parsed.updatedAt || 0);
         return true;
       } catch {
@@ -599,17 +738,11 @@
 
     function saveLocalState() {
       updatedAt = Date.now();
-      const payload = {
-        activeFlightKey,
-        selectedFleetReg,
-        updatedAt,
-        flights: flightsData,
-        fleet: fleetData
-      };
+      const snapshot = buildFullSnapshot();
       try {
-        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(payload));
+        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(snapshot));
       } catch {}
-      return payload;
+      return snapshot;
     }
 
     function setSyncBadge(text, mode = 'neutral') {
@@ -644,17 +777,11 @@
       }
       setSyncBadge('Subiendo a Firebase...', 'neutral');
       try {
-        const payload = {
-          activeFlightKey,
-          selectedFleetReg,
-          updatedAt,
-          flights: flightsData,
-          fleet: fleetData
-        };
+        const snapshot = buildFullSnapshot();
         const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(snapshot)
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         setSyncBadge('Sincronizado con Firebase', 'ok');
@@ -682,19 +809,21 @@
         const remoteTs = Number(remote.updatedAt || 0);
         if (applyIfNewer && remoteTs > updatedAt) {
           if (remote.flights && Object.keys(remote.flights).length) flightsData = remote.flights;
-          if (Array.isArray(remote.fleet) && remote.fleet.length) fleetData = remote.fleet;
+          if (Array.isArray(remote.fleet) && remote.fleet.length) {
+            fleetData = ensureFleetHasBaseEquipment(remote.fleet);
+          }
+          airportsData = applyDispatchAirportUpdates(airportsData, remote.airports, { keepExistingManualNotes: true });
+          airportsData = mergeManualNotesOnly(airportsData, remote.airports);
           if (remote.activeFlightKey && flightsData[remote.activeFlightKey]) activeFlightKey = remote.activeFlightKey;
           if (remote.selectedFleetReg) selectedFleetReg = remote.selectedFleetReg;
+          if (remote.selectedAirportIcao && airportsData[remote.selectedAirportIcao]) {
+            selectedAirportIcao = remote.selectedAirportIcao;
+          }
           updatedAt = remoteTs;
-          localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify({
-            activeFlightKey,
-            selectedFleetReg,
-            updatedAt,
-            flights: flightsData,
-            fleet: fleetData
-          }));
+          localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(buildFullSnapshot()));
           renderFlight();
           renderFleet();
+          renderAirports();
         }
         setSyncBadge('Firebase al día', 'ok');
         return true;
@@ -743,7 +872,7 @@
     }
 
     function getCertificateTrafficLight(valueStr) {
-      if (valueStr.trim().toLowerCase() === 'ilimitado') {
+      if (String(valueStr || '').trim().toLowerCase() === 'ilimitado') {
         return {
           badgeText: 'Ilimitado',
           dotClass: 'bg-sky-400',
@@ -787,19 +916,19 @@
 
     // ==================== NAVIGATION ====================
     function switchTab(tab) {
-      const isFlight = tab === 'flight';
-      document.getElementById('viewFlight').classList.toggle('hidden', !isFlight);
-      document.getElementById('viewFleet').classList.toggle('hidden', isFlight);
+      document.getElementById('viewFlight').classList.toggle('hidden', tab !== 'flight');
+      document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
+      document.getElementById('viewAirports').classList.toggle('hidden', tab !== 'airports');
 
-      document.getElementById('tabBtnFlight').className = isFlight
-        ? 'px-4 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition'
-        : 'px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
+      const activeCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition';
+      const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
 
-      document.getElementById('tabBtnFleet').className = !isFlight
-        ? 'px-4 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition'
-        : 'px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
+      document.getElementById('tabBtnFlight').className = tab === 'flight' ? activeCls : inactiveCls;
+      document.getElementById('tabBtnFleet').className = tab === 'fleet' ? activeCls : inactiveCls;
+      document.getElementById('tabBtnAirports').className = tab === 'airports' ? activeCls : inactiveCls;
 
-      if (!isFlight) renderFleet();
+      if (tab === 'fleet') renderFleet();
+      if (tab === 'airports') renderAirports();
     }
 
     // ==================== RENDER FLIGHT DISPLAY ====================
@@ -1057,7 +1186,7 @@
       showAIValidationBox(current);
     }
 
-    // ==================== RENDER READ-ONLY FLEET ====================
+    // ==================== RENDER FLEET + ADD MORE ====================
     function renderFleet() {
       const listEl = document.getElementById('fleetListContainer');
       const detailEl = document.getElementById('fleetDetailContainer');
@@ -1092,18 +1221,25 @@
             <div class="flex items-center gap-2.5">
               <h3 class="text-xl font-bold font-mono text-white">${ac.reg}</h3>
               <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                SOLO LECTURA
+                ${ac.certificates.length} ítems
               </span>
             </div>
             <p class="text-xs text-slate-400 mt-1">${ac.model} · ${ac.statusNote}</p>
           </div>
+          <button
+            type="button"
+            onclick="openAddCertModal('${ac.reg}')"
+            class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition"
+          >
+            Añadir más
+          </button>
         </div>
 
         <div class="space-y-2.5">
           ${ac.certificates.map(cert => {
             const st = getCertificateTrafficLight(cert.value);
             return `
-              <div class="flex flex-wrap items-center justify-between gap-2 bg-slatebg border border-slate-800 rounded-xl px-4 py-3 select-none">
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-slatebg border border-slate-800 rounded-xl px-4 py-3">
                 <div class="flex items-center gap-3">
                   <span class="w-3 h-3 rounded-full ${st.dotClass} shrink-0"></span>
                   <span class="text-sm font-medium text-slate-100">${cert.name}</span>
@@ -1125,7 +1261,7 @@
       let hasRed = false;
       let hasYellow = false;
       for (const c of ac.certificates) {
-        if (c.value.trim().toLowerCase() === 'ilimitado') continue;
+        if (String(c.value || '').trim().toLowerCase() === 'ilimitado') continue;
         const exp = parseExpiryDate(c.value);
         if (!exp) continue;
         const diffDays = Math.ceil((exp.getTime() - REF_DATE.getTime()) / (1000 * 60 * 60 * 24));
@@ -1141,6 +1277,241 @@
       selectedFleetReg = reg;
       saveLocalState();
       renderFleet();
+    }
+
+    function openAddCertModal(reg) {
+      selectedFleetReg = reg || selectedFleetReg;
+      document.getElementById('addCertSubtitle').textContent = `Aeronave ${selectedFleetReg} · Mismo formato y semáforo`;
+      document.getElementById('newCertNameInput').value = '';
+      document.getElementById('newCertValueInput').value = '';
+      document.getElementById('addCertModal').classList.remove('hidden');
+      document.getElementById('newCertNameInput').focus();
+    }
+
+    function closeAddCertModal() {
+      document.getElementById('addCertModal').classList.add('hidden');
+    }
+
+    async function saveNewFleetCertificate() {
+      const name = document.getElementById('newCertNameInput').value.trim();
+      const val = document.getElementById('newCertValueInput').value.trim() || 'Ilimitado';
+      if (!name) return;
+
+      const ac = fleetData.find(item => item.reg === selectedFleetReg);
+      if (!ac) return;
+
+      const idx = ac.certificates.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
+      if (idx >= 0) {
+        ac.certificates[idx].value = val;
+      } else {
+        ac.certificates.push({ name, value: val });
+      }
+
+      closeAddCertModal();
+      renderFleet();
+      await persistBothLocalAndFirebase();
+    }
+
+    // ==================== RENDER AIRPORTS + PROTECTED MANUAL NOTES ====================
+    function renderAirports() {
+      const listEl = document.getElementById('airportListContainer');
+      const detailEl = document.getElementById('airportDetailContainer');
+      const codes = Object.keys(airportsData).sort();
+
+      if (!codes.length) {
+        listEl.innerHTML = '<div class="text-xs text-slate-400 p-3">Sin aeropuertos registrados.</div>';
+        detailEl.innerHTML = '';
+        return;
+      }
+
+      if (!airportsData[selectedAirportIcao]) {
+        selectedAirportIcao = codes[0];
+      }
+
+      listEl.innerHTML = codes.map(icao => {
+        const apt = airportsData[icao];
+        const active = icao === selectedAirportIcao;
+        const notesCount = Array.isArray(apt.manualNotes) ? apt.manualNotes.length : 0;
+        return `
+          <button
+            type="button"
+            onclick="selectAirport('${icao}')"
+            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left transition border ${
+              active
+                ? 'bg-sky-600/20 border-sky-500/50 text-white'
+                : 'bg-slatebg/70 border-slate-800/80 text-slate-300 hover:bg-panel2'
+            }"
+          >
+            <div>
+              <div class="font-mono font-bold text-sm">${icao}</div>
+              <div class="text-[11px] text-slate-400">${apt.elevation || 'Elev. —'}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-panel border border-slate-700 text-slate-300">
+                ${notesCount} notas
+              </span>
+              <span class="text-xs text-slate-400">›</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      const apt = airportsData[selectedAirportIcao];
+      const notesCount = Array.isArray(apt.manualNotes) ? apt.manualNotes.length : 0;
+
+      detailEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-4">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <h3 class="text-xl font-bold font-mono text-white">${apt.icao}</h3>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                ${apt.elevation || 'Elev. —'}
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">${apt.category || 'Categoría —'}</p>
+          </div>
+          <button
+            type="button"
+            onclick="openAirportNotesModal('${apt.icao}')"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition"
+          >
+            Notas (${notesCount})
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400">Elevación</div>
+            <div class="text-sm font-bold text-white mt-0.5 tabular-nums">${apt.elevation || '—'}</div>
+          </div>
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400">Horas Operativas</div>
+            <div class="text-sm font-bold text-white mt-0.5">${apt.opHours || '—'}</div>
+          </div>
+          <div class="sm:col-span-2 bg-slatebg border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400 mb-1">Pistas y Procedimientos</div>
+            <div class="text-sm font-medium text-slate-100">${apt.runways || '—'}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectAirport(icao) {
+      selectedAirportIcao = icao;
+      saveLocalState();
+      renderAirports();
+    }
+
+    function openAddAirportModal() {
+      const existing = airportsData[selectedAirportIcao];
+      document.getElementById('newAptIcao').value = '';
+      document.getElementById('newAptElev').value = existing?.elevation || '';
+      document.getElementById('newAptCat').value = existing?.category || '';
+      document.getElementById('newAptHours').value = existing?.opHours || '';
+      document.getElementById('newAptRunways').value = existing?.runways || '';
+      document.getElementById('addAirportModal').classList.remove('hidden');
+      document.getElementById('newAptIcao').focus();
+    }
+
+    function closeAddAirportModal() {
+      document.getElementById('addAirportModal').classList.add('hidden');
+    }
+
+    async function saveNewAirport() {
+      const icao = document.getElementById('newAptIcao').value.trim().toUpperCase();
+      if (!icao) return;
+
+      const elev = document.getElementById('newAptElev').value.trim();
+      const cat = document.getElementById('newAptCat').value.trim();
+      const hrs = document.getElementById('newAptHours').value.trim();
+      const rwys = document.getElementById('newAptRunways').value.trim();
+
+      const patch = {
+        [icao]: {
+          icao,
+          ...(elev ? { elevation: elev } : {}),
+          ...(cat ? { category: cat } : {}),
+          ...(hrs ? { opHours: hrs } : {}),
+          ...(rwys ? { runways: rwys } : {})
+        }
+      };
+
+      airportsData = applyDispatchAirportUpdates(airportsData, patch, { keepExistingManualNotes: true });
+      selectedAirportIcao = icao;
+      closeAddAirportModal();
+      renderAirports();
+      await persistBothLocalAndFirebase();
+    }
+
+    function openAirportNotesModal(icao) {
+      selectedAirportIcao = icao || selectedAirportIcao;
+      document.getElementById('notesModalTitle').textContent = `Notas · ${selectedAirportIcao}`;
+      toggleNewNoteForm(false);
+      renderAirportNotesList();
+      document.getElementById('airportNotesModal').classList.remove('hidden');
+    }
+
+    function closeAirportNotesModal() {
+      document.getElementById('airportNotesModal').classList.add('hidden');
+    }
+
+    function toggleNewNoteForm(forceState = null) {
+      const box = document.getElementById('newNoteFormBox');
+      const nextHidden = forceState === null ? !box.classList.contains('hidden') : !forceState;
+      box.classList.toggle('hidden', nextHidden);
+      if (!nextHidden) {
+        document.getElementById('noteTitleInput').value = '';
+        document.getElementById('noteBodyInput').value = '';
+        document.getElementById('noteTitleInput').focus();
+      }
+    }
+
+    function renderAirportNotesList() {
+      const listEl = document.getElementById('airportNotesList');
+      const apt = airportsData[selectedAirportIcao];
+      const notes = Array.isArray(apt?.manualNotes) ? apt.manualNotes : [];
+
+      if (!notes.length) {
+        listEl.innerHTML = `
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-4 text-xs text-slate-400 text-center">
+            No hay notas todavía para ${selectedAirportIcao}. Pulsa <span class="text-emerald-300 font-semibold">Añadir</span> para crear una.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = notes.map(n => `
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-bold text-white">${n.title}</div>
+            ${n.dateLabel ? `<span class="text-[11px] text-slate-400">${n.dateLabel}</span>` : ''}
+          </div>
+          <p class="text-xs text-slate-200 whitespace-pre-wrap">${n.text}</p>
+        </div>
+      `).join('');
+    }
+
+    async function saveAirportNote() {
+      const title = document.getElementById('noteTitleInput').value.trim();
+      const text = document.getElementById('noteBodyInput').value.trim();
+      if (!title && !text) return;
+
+      const apt = airportsData[selectedAirportIcao];
+      if (!apt) return;
+      if (!Array.isArray(apt.manualNotes)) apt.manualNotes = [];
+
+      apt.manualNotes.unshift({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        title: title || 'Nota',
+        text,
+        source: 'manual',
+        dateLabel: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+      });
+
+      toggleNewNoteForm(false);
+      renderAirportNotesList();
+      renderAirports();
+      await persistBothLocalAndFirebase();
     }
 
     // ==================== AI STUDIO (LOCAL API KEY + MANDATORY CONFIRMATION) ====================
@@ -1214,9 +1585,14 @@
       btn.disabled = true;
       btn.textContent = 'Analizando...';
 
-      const prompt = target === 'fleet'
-        ? `Extrae de esta imagen los datos de aeronave o certificados (matrícula, nombre del certificado, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`
-        : `Extrae de esta imagen datos de plan de vuelo/dispatch o aeropuerto (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog sin coordenadas en TOC/pre-TOD, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
+      let prompt = '';
+      if (target === 'fleet') {
+        prompt = `Extrae de esta imagen los datos de aeronave o certificados/equipos (matrícula, nombre del certificado o equipo como Desfibrilador/Chalecos, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`;
+      } else if (target === 'airports') {
+        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category, opHours, runways). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": ""}}}. Nota extra: ${extraNote}`;
+      } else {
+        prompt = `Extrae de esta imagen datos de plan de vuelo/dispatch (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog sin coordenadas en TOC/pre-TOD, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
+      }
 
       try {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1282,13 +1658,26 @@
         const ac = fleetData.find(item => item.reg === regTarget);
         if (ac && Array.isArray(data.certificates)) {
           for (const upd of data.certificates) {
-            const existing = ac.certificates.find(c => c.name.toLowerCase() === String(upd.name || '').toLowerCase());
-            if (existing && upd.value) {
-              existing.value = upd.value;
+            if (!upd.name) continue;
+            const existing = ac.certificates.find(c => c.name.toLowerCase() === String(upd.name).toLowerCase());
+            if (existing) {
+              if (upd.value) existing.value = upd.value;
+            } else {
+              ac.certificates.push({ name: upd.name, value: upd.value || 'Ilimitado' });
             }
           }
           selectedFleetReg = ac.reg;
           renderFleet();
+        }
+      } else if (target === 'airports') {
+        const incomingMap = data.airports && typeof data.airports === 'object'
+          ? data.airports
+          : (data.icao ? { [data.icao]: data } : null);
+        if (incomingMap) {
+          airportsData = applyDispatchAirportUpdates(airportsData, incomingMap, { keepExistingManualNotes: true });
+          const firstCode = Object.keys(incomingMap)[0];
+          if (firstCode) selectedAirportIcao = String(firstCode).toUpperCase();
+          renderAirports();
         }
       }
 
@@ -1310,6 +1699,7 @@
 
       renderFlight();
       renderFleet();
+      renderAirports();
 
       window.addEventListener('online', async () => {
         updateConnectivityUI();
