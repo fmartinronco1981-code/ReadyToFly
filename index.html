@@ -66,8 +66,8 @@
     <!-- ==================== TAB: VUELOS ==================== -->
     <section id="viewFlight" class="space-y-5">
 
-      <!-- Flight Selector + Quick Elevation Bar -->
-      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <!-- Flight Selector + Quick Elevation & Times Bar -->
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3">
           <div>
             <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / OFP Activo</label>
@@ -115,19 +115,17 @@
       <!-- 1. IDENTIFICACIÓN -->
       <div class="bg-panel border border-slate-800 rounded-2xl p-4">
         <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">1. Identificación</h2>
-        <div id="secIdentificacion" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-sm tabular-nums"></div>
+        <div id="secIdentificacion" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm tabular-nums"></div>
       </div>
 
-      <!-- 2. PESOS Y FUEL & 5. LLEGADA -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div class="lg:col-span-2 bg-panel border border-slate-800 rounded-2xl p-4">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">2. Pesos y Fuel (kg)</h2>
-          </div>
-          <div id="secPesosFuel" class="space-y-4"></div>
+      <!-- 2. PESOS Y FUEL (IZQUIERDA FUEL + TIME / DERECHA PAYLOAD, ZFW, TOW, LAW + LIMITACIONES) & 5. LLEGADA -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div class="xl:col-span-9 bg-panel border border-slate-800 rounded-2xl p-4">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">2. Pesos y Fuel (kg)</h2>
+          <div id="secPesosFuel" class="grid grid-cols-1 lg:grid-cols-12 gap-4"></div>
         </div>
 
-        <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+        <div class="xl:col-span-3 bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
           <div>
             <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3">5. Llegada (Estimado en Toneladas)</h2>
             <div id="secLlegada" class="space-y-3"></div>
@@ -154,7 +152,7 @@
       <!-- 6. CHECKLIST Y PAYLOAD -->
       <div class="bg-panel border border-slate-800 rounded-2xl p-4">
         <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">6. Checklist y Payload</h2>
-        <div id="secChecklistPayload" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-sm tabular-nums"></div>
+        <div id="secChecklistPayload" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm tabular-nums"></div>
       </div>
 
       <!-- 7. FLIGHT OPS ENGINEER DATA -->
@@ -471,28 +469,42 @@
           planName: 'ARE4908 / GRUBOG01',
           origin: 'SBGR',
           originElev: '2.461 ft',
+          originTzLabel: 'São Paulo (UTC-3)',
           destination: 'SKBO',
           destElev: '8.358 ft',
+          destTzLabel: 'Bogotá (UTC-5)',
           speed: 'M0.80 / N0471',
           date: '29NOV26',
           registration: 'EC-ODP',
-          std: '19:15Z',
-          sta: '01:50Z'
+          stdZulu: '19:15Z',
+          stdLocal: '16:15',
+          staZulu: '01:50Z',
+          staLocal: '20:50'
         },
         fuelAndWeights: {
-          taxiFuelKg: 800,
-          tripFuelKg: 30095,
-          contingencyFuelKg: 1505,
+          fuelItems: [
+            { label: 'TAXY FUEL', fuelKg: 800, time: '' },
+            { label: 'TRIP FUEL', fuelKg: 30095, time: '0517' },
+            { label: 'CONTINGENCY', fuelKg: 1505, time: '0018' },
+            { label: 'ALTN SKCL', fuelKg: 3515, time: '0039' },
+            { label: 'FINAL RES', fuelKg: 2132, time: '0030' },
+            { label: 'ADDITIONAL', fuelKg: 0, time: '0000' },
+            { label: 'EXTRA FUEL', fuelKg: 2848, time: '0040' },
+            { label: 'DISCRETIONARY', fuelKg: 0, time: '0000' }
+          ],
           alternateFuelKg: 3515,
           finalReserveFuelKg: 2132,
-          additionalFuelKg: 0,
-          extraFuelKg: 2848,
-          discretionaryFuelKg: 0,
           totalFuelKg: 40895, // Prioritized over TOF 40094
+          totalTime: '0724',
           tofReferenceKg: 40094,
+          payloadKg: 35159,
           zfwKg: 158765,
+          zfwLimitKg: 168000,
           towKg: 198859,
-          lawKg: 168765
+          towLimitKg: 238000,
+          towLimitNote: '238.000 kg struct / 235.000 kg RWY 10L',
+          lawKg: 168765,
+          lawLimitKg: 182000
         },
         route: {
           departure: 'SBGR (RWY 10L · SID AMVU6A)',
@@ -502,10 +514,10 @@
           windComponent: 'AV WIND COMP P000 (W/C ALTN SKCL: M001)'
         },
         navlog: {
-          toc: 'S2202.4 W04759.4 (FL360)',
+          toc: 'FL360',
           turbulencePoints: 'Revisar reportes WX/PIREP y niveles en ruta UL201 / ANLUK / EGEP5E (sin turbulencia severa tabulada en columnas del navlog)',
           tocTemp: 'M039 (-39°C)',
-          preTodPoint: 'ANLUK (N0040.1 W06940.7, FL380) previo a TOD'
+          preTodPoint: 'ANLUK · FL380'
         },
         arrival: {
           destAirport: 'SKBO',
@@ -659,16 +671,13 @@
       document.getElementById('hdrDestElev').textContent = `${f.id.destination} · ${f.id.destElev}`;
       document.getElementById('hdrAcftReg').textContent = f.id.registration;
 
-      // 1. Identificación
+      // 1. Identificación (incluye STD/STA en Z y hora local de origen y destino)
       const idItems = [
         ['Nº / Nombre Plan', `${f.id.planNumber} · ${f.id.planName}`],
-        ['Origen / Destino', `${f.id.origin} → ${f.id.destination}`],
-        ['Elev. Orig / Dest', `${f.id.originElev} / ${f.id.destElev}`],
-        ['Velocidad', f.id.speed],
-        ['Fecha', f.id.date],
-        ['Matrícula', f.id.registration],
-        ['STD', f.id.std],
-        ['STA', f.id.sta]
+        ['Origen / Destino', `${f.id.origin} (${f.id.originElev}) → ${f.id.destination} (${f.id.destElev})`],
+        ['Velocidad / Fecha / Matrícula', `${f.id.speed} · ${f.id.date} · ${f.id.registration}`],
+        ['STD (Z / Local Origen)', `${f.id.stdZulu} · Local ${f.id.origin} ${f.id.stdLocal} (${f.id.originTzLabel})`],
+        ['STA (Z / Local Destino)', `${f.id.staZulu} · Local ${f.id.destination} ${f.id.staLocal} (${f.id.destTzLabel})`]
       ];
       document.getElementById('secIdentificacion').innerHTML = idItems.map(([label, val]) => `
         <div class="bg-slatebg border border-slate-800/90 rounded-xl p-2.5">
@@ -677,63 +686,87 @@
         </div>
       `).join('');
 
-      // 2. Pesos y Fuel (Prioritizing TOTAL + Minimum Fuel to Alt)
+      // 2. Pesos y Fuel (Izquierda: Fuel + Time + Minimum Fuel to Alt | Derecha: Payload, ZFW, TOW, LAW + Limitaciones)
       const fw = f.fuelAndWeights;
       const minAlt = computeMinimumFuelToAlt(fw);
-      const fuelRows = [
-        ['Taxi Fuel', fmtKg(fw.taxiFuelKg)],
-        ['Trip Fuel', fmtKg(fw.tripFuelKg)],
-        ['Contingency', fmtKg(fw.contingencyFuelKg)],
-        ['Alternate', fmtKg(fw.alternateFuelKg)],
-        ['Final Reserve', fmtKg(fw.finalReserveFuelKg)],
-        ['Additional', fmtKg(fw.additionalFuelKg)],
-        ['Extra Fuel', fmtKg(fw.extraFuelKg)],
-        ['Discretionary', fmtKg(fw.discretionaryFuelKg)]
-      ];
+
       document.getElementById('secPesosFuel').innerHTML = `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
-          ${fuelRows.map(([k, v]) => `
-            <div class="bg-slatebg border border-slate-800 rounded-xl p-2.5">
-              <div class="text-slate-400">${k}</div>
-              <div class="text-sm font-semibold text-slate-100 mt-0.5">${v}</div>
+        <!-- Columna Izquierda: Fuel + Time -->
+        <div class="lg:col-span-7 bg-slatebg border border-slate-800/90 rounded-xl p-3.5 space-y-2.5 tabular-nums">
+          <div class="grid grid-cols-12 text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1.5 border-b border-slate-800">
+            <div class="col-span-6">Partida Fuel</div>
+            <div class="col-span-4 text-right">Fuel (kg)</div>
+            <div class="col-span-2 text-right">Time</div>
+          </div>
+
+          <div class="divide-y divide-slate-800/70 text-xs">
+            ${fw.fuelItems.map(item => `
+              <div class="grid grid-cols-12 py-1.5 items-center">
+                <div class="col-span-6 font-medium text-slate-200">${item.label}</div>
+                <div class="col-span-4 text-right font-semibold text-white">${Number(item.fuelKg).toLocaleString('es-ES')}</div>
+                <div class="col-span-2 text-right font-mono text-sky-300">${item.time || '—'}</div>
+              </div>
+            `).join('')}
+
+            <div class="grid grid-cols-12 pt-2 mt-1 items-center bg-sky-500/10 border border-sky-500/30 rounded-lg px-2.5 py-2">
+              <div class="col-span-6 font-bold text-sky-300">TOTAL</div>
+              <div class="col-span-4 text-right font-bold text-sm text-white">${fmtKg(fw.totalFuelKg)}</div>
+              <div class="col-span-2 text-right font-mono font-bold text-sky-300">${fw.totalTime}</div>
             </div>
-          `).join('')}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 text-xs">
+            <div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3">
+              <div class="text-amber-300 font-semibold">MINIMUM FUEL TO ALT</div>
+              <div class="text-base font-bold text-white mt-0.5">${fmtKg(minAlt.minFuelToAltKg)}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">
+                Final Res (${fmtKg(fw.finalReserveFuelKg)}) + Altn (${fmtKg(fw.alternateFuelKg)}) + 500 kg
+              </div>
+            </div>
+            <div class="bg-panel border border-slate-800 rounded-xl p-3 flex flex-col justify-center">
+              <div class="text-slate-400">Tiempo útil sin Final Reserve (100 kg/min)</div>
+              <div class="text-base font-bold text-emerald-300 mt-0.5">~${minAlt.usableMinutes} min</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">
+                Disponible sobre Final Reserve: ${fmtKg(minAlt.usableAboveFinalResKg)}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs tabular-nums pt-1">
-          <div class="bg-sky-500/10 border border-sky-500/40 rounded-xl p-3">
-            <div class="text-sky-300 font-semibold">TOTAL FUEL</div>
-            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.totalFuelKg)}</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Ref. TOF: ${fmtKg(fw.tofReferenceKg)}</div>
+        <!-- Columna Derecha: Payload, ZFW, TOW, LAW y Limitaciones -->
+        <div class="lg:col-span-5 bg-slatebg border border-slate-800/90 rounded-xl p-3.5 space-y-2.5 tabular-nums text-xs">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1.5 border-b border-slate-800">
+            Pesos y Limitaciones (kg)
           </div>
-          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
-            <div class="text-slate-400">ZFW</div>
+
+          <div class="bg-panel border border-slate-800 rounded-xl p-3">
+            <div class="text-slate-400">Payload</div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.payloadKg)}</div>
+          </div>
+
+          <div class="bg-panel border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Zero Fuel Weight (ZFW)</span>
+              <span class="text-[11px] text-amber-300 font-semibold">Límite: ${fmtKg(fw.zfwLimitKg)}</span>
+            </div>
             <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.zfwKg)}</div>
           </div>
-          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
-            <div class="text-slate-400">TOW</div>
-            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.towKg)}</div>
-          </div>
-          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
-            <div class="text-slate-400">LAW</div>
-            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.lawKg)}</div>
-          </div>
-        </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs tabular-nums">
-          <div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3">
-            <div class="text-amber-300 font-semibold">MINIMUM FUEL TO ALT</div>
-            <div class="text-base font-bold text-white mt-0.5">${fmtKg(minAlt.minFuelToAltKg)}</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">
-              Final Res (${fmtKg(fw.finalReserveFuelKg)}) + Altn (${fmtKg(fw.alternateFuelKg)}) + 500 kg
+          <div class="bg-panel border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Takeoff Weight (TOW)</span>
+              <span class="text-[11px] text-amber-300 font-semibold">Límite: ${fmtKg(fw.towLimitKg)}</span>
             </div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.towKg)}</div>
+            ${fw.towLimitNote ? `<div class="text-[10px] text-slate-400 mt-0.5">${fw.towLimitNote}</div>` : ''}
           </div>
-          <div class="bg-slatebg border border-slate-800 rounded-xl p-3 flex flex-col justify-center">
-            <div class="text-slate-400">Tiempo útil sin Final Reserve (100 kg/min)</div>
-            <div class="text-base font-bold text-emerald-300 mt-0.5">~${minAlt.usableMinutes} min</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">
-              Disponible sobre Final Reserve: ${fmtKg(minAlt.usableAboveFinalResKg)}
+
+          <div class="bg-panel border border-slate-800 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Landing Weight (LAW)</span>
+              <span class="text-[11px] text-amber-300 font-semibold">Límite: ${fmtKg(fw.lawLimitKg)}</span>
             </div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.lawKg)}</div>
           </div>
         </div>
       `;
@@ -803,11 +836,11 @@
         </div>
       `;
 
-      // 4. Navlog
+      // 4. Navlog (TOC y punto previo a TOD sin coordenadas)
       const nl = f.navlog;
       document.getElementById('secNavlog').innerHTML = `
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
-          <div class="text-xs text-slate-400">TOC</div>
+          <div class="text-xs text-slate-400">Top of Climb (TOC)</div>
           <div class="font-semibold text-white mt-0.5">${nl.toc}</div>
         </div>
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
@@ -815,7 +848,7 @@
           <div class="font-semibold text-sky-300 mt-0.5">${nl.tocTemp}</div>
         </div>
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
-          <div class="text-xs text-slate-400">Punto Previo al TOD</div>
+          <div class="text-xs text-slate-400">Punto Previo al Top of Descent (TOD)</div>
           <div class="font-semibold text-white mt-0.5">${nl.preTodPoint}</div>
         </div>
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
@@ -878,15 +911,11 @@
       if (!txt.trim()) return;
 
       const current = JSON.parse(JSON.stringify(FLIGHTS_DATA[activeFlightKey]));
-      const taxiMatch = txt.match(/TAXY\s*FUEL\s*(\d+)/i);
-      const tripMatch = txt.match(/TRIP\s*FUEL\s*(\d+)/i);
       const totalMatch = txt.match(/\bTOTAL\b\s*(\d{4,6})/i) || txt.match(/(\d{4,6})\s*\n\s*TOTAL/i);
       const zfwMatch = txt.match(/\bZFW\b\s*(\d{5,6})/i);
       const towMatch = txt.match(/\bTOW\b\s*(\d{5,6})/i);
       const lawMatch = txt.match(/\bLAW\b\s*(\d{5,6})/i);
 
-      if (taxiMatch) current.fuelAndWeights.taxiFuelKg = Number(taxiMatch[1]);
-      if (tripMatch) current.fuelAndWeights.tripFuelKg = Number(tripMatch[1]);
       if (totalMatch) current.fuelAndWeights.totalFuelKg = Number(totalMatch[1]);
       if (zfwMatch) current.fuelAndWeights.zfwKg = Number(zfwMatch[1]);
       if (towMatch) current.fuelAndWeights.towKg = Number(towMatch[1]);
@@ -1055,7 +1084,7 @@
 
       const prompt = target === 'fleet'
         ? `Extrae de esta imagen los datos de aeronave o certificados (matrícula, nombre del certificado, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`
-        : `Extrae de esta imagen datos de plan de vuelo/dispatch o aeropuerto (origen, destino, elevación en ft, combustibles en kg priorizando TOTAL, pesos en kg, ruta, navlog, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
+        : `Extrae de esta imagen datos de plan de vuelo/dispatch o aeropuerto (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog sin coordenadas en TOC/pre-TOD, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
 
       try {
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
