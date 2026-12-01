@@ -27,7 +27,7 @@
 <body class="min-h-screen flex flex-col selection:bg-sky-500/30">
 
   <!-- Top Bar -->
-  <header class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+  <header id="topHeader" class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-4 py-3">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 font-bold text-sm">
@@ -58,7 +58,7 @@
         <button id="tabBtnAirports" onclick="switchTab('airports')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
           Aeropuertos
         </button>
-        <button onclick="syncNowWithFirebase()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
+        <button onclick="syncNowWithFirebase()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
           Sync Firebase
         </button>
         <button id="tabBtnAI" onclick="openAIModal()" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 transition flex items-center gap-1.5">
@@ -124,7 +124,7 @@
       <!-- 1. IDENTIFICACIÓN -->
       <div class="bg-panel border border-slate-800 rounded-2xl p-4">
         <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">1. Identificación</h2>
-        <div id="secIdentificacion" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm tabular-nums"></div>
+        <div id="secIdentificacion" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm tabular-nums"></div>
       </div>
 
       <!-- 2. PESOS Y FUEL & 5. LLEGADA -->
@@ -197,7 +197,7 @@
 
     <!-- ==================== TAB: AEROPUERTOS ==================== -->
     <section id="viewAirports" class="hidden space-y-4">
-      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div id="airportsStickyHeader" class="sticky top-[68px] z-20 bg-panel border border-slate-700/90 shadow-lg shadow-black/40 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
           <p class="text-xs text-slate-400">
@@ -420,7 +420,7 @@
     // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
-    const STATE_STORAGE_KEY = 'rtf_offline_state_v3';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v4';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
     function makeBaseCertificates(arcDate, insuranceDate) {
@@ -507,20 +507,22 @@
     const DEFAULT_FLIGHTS_DATA = {
       ARE4908: {
         id: {
-          planNumber: '8130',
-          planName: 'ARE4908 / GRUBOG01',
+          planCodeLine: '8130-ARE4908',
+          legCodeLine: 'GRU - BOG',
           origin: 'SBGR',
           originElev: '2.461 ft',
-          originTzLabel: 'São Paulo (UTC-3)',
           destination: 'SKBO',
           destElev: '8.358 ft',
-          destTzLabel: 'Bogotá (UTC-5)',
-          speed: 'M0.80 / N0471',
+          mach: 'M0.80',
           date: '29NOV26',
           registration: 'EC-ODP',
+          stdAirport: 'SBGR',
           stdZulu: '19:15Z',
+          stdCityUtc: 'Sao Paulo UTC-3',
           stdLocal: '16:15',
+          staAirport: 'SKBO',
           staZulu: '01:50Z',
+          staCityUtc: 'Bogotá UTC-5',
           staLocal: '20:50'
         },
         fuelAndWeights: {
@@ -637,7 +639,6 @@
       });
     }
 
-    // Actualiza datos operativos de aeropuertos desde dispatch/captura sin sobrescribir notas manuales
     function applyDispatchAirportUpdates(currentMap, incomingMap, options = { keepExistingManualNotes: true }) {
       const next = JSON.parse(JSON.stringify(currentMap || {}));
       if (!incomingMap || typeof incomingMap !== 'object') return next;
@@ -914,7 +915,15 @@
       };
     }
 
-    // ==================== NAVIGATION ====================
+    // ==================== NAVIGATION & STICKY OFFSET ====================
+    function updateStickyOffsets() {
+      const topHeader = document.getElementById('topHeader');
+      const stickyBar = document.getElementById('airportsStickyHeader');
+      if (topHeader && stickyBar) {
+        stickyBar.style.top = `${topHeader.offsetHeight}px`;
+      }
+    }
+
     function switchTab(tab) {
       document.getElementById('viewFlight').classList.toggle('hidden', tab !== 'flight');
       document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
@@ -927,6 +936,7 @@
       document.getElementById('tabBtnFleet').className = tab === 'fleet' ? activeCls : inactiveCls;
       document.getElementById('tabBtnAirports').className = tab === 'airports' ? activeCls : inactiveCls;
 
+      updateStickyOffsets();
       if (tab === 'fleet') renderFleet();
       if (tab === 'airports') renderAirports();
     }
@@ -936,23 +946,57 @@
       const f = flightsData[activeFlightKey];
       if (!f) return;
 
-      document.getElementById('hdrOriginElev').textContent = `${f.id.origin} · ${f.id.originElev}`;
-      document.getElementById('hdrDestElev').textContent = `${f.id.destination} · ${f.id.destElev}`;
-      document.getElementById('hdrAcftReg').textContent = f.id.registration;
+      const id = f.id;
+      document.getElementById('hdrOriginElev').textContent = `${id.origin} · ${id.originElev}`;
+      document.getElementById('hdrDestElev').textContent = `${id.destination} · ${id.destElev}`;
+      document.getElementById('hdrAcftReg').textContent = id.registration;
 
-      const idItems = [
-        ['Nº / Nombre Plan', `${f.id.planNumber} · ${f.id.planName}`],
-        ['Origen / Destino', `${f.id.origin} (${f.id.originElev}) → ${f.id.destination} (${f.id.destElev})`],
-        ['Velocidad / Fecha / Matrícula', `${f.id.speed} · ${f.id.date} · ${f.id.registration}`],
-        ['STD (Z / Local Origen)', `${f.id.stdZulu} · Local ${f.id.origin} ${f.id.stdLocal} (${f.id.originTzLabel})`],
-        ['STA (Z / Local Destino)', `${f.id.staZulu} · Local ${f.id.destination} ${f.id.staLocal} (${f.id.destTzLabel})`]
-      ];
-      document.getElementById('secIdentificacion').innerHTML = idItems.map(([label, val]) => `
-        <div class="bg-slatebg border border-slate-800/90 rounded-xl p-2.5">
-          <div class="text-[11px] text-slate-400">${label}</div>
-          <div class="font-semibold text-white mt-0.5 break-words">${val}</div>
+      document.getElementById('secIdentificacion').innerHTML = `
+        <!-- Recuadro 1 -->
+        <div class="bg-slatebg border border-slate-800/90 rounded-xl p-3 flex flex-col justify-center">
+          <div class="font-mono font-bold text-white text-sm">${id.planCodeLine}</div>
+          <div class="font-semibold text-sky-300 text-xs mt-1">${id.legCodeLine}</div>
         </div>
-      `).join('');
+
+        <!-- Recuadro 2 -->
+        <div class="bg-slatebg border border-slate-800/90 rounded-xl p-3 flex flex-col justify-center space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-white">${id.origin}</span>
+            <span class="text-sky-300 font-semibold">${id.originElev}</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-white">${id.destination}</span>
+            <span class="text-emerald-300 font-semibold">${id.destElev}</span>
+          </div>
+        </div>
+
+        <!-- Recuadro 3 -->
+        <div class="bg-slatebg border border-slate-800/90 rounded-xl p-3 flex flex-col justify-center space-y-0.5 text-xs">
+          <div class="font-bold text-sky-300">${id.mach}</div>
+          <div class="font-semibold text-white">${id.date}</div>
+          <div class="font-mono font-semibold text-slate-200">${id.registration}</div>
+        </div>
+
+        <!-- Recuadro 4: STD -->
+        <div class="bg-slatebg border border-slate-800/90 rounded-xl p-3 flex flex-col justify-center space-y-1 text-xs">
+          <div class="font-bold text-white">
+            ${id.stdAirport} · <span class="text-sky-300 font-mono">${id.stdZulu}</span>
+          </div>
+          <div class="text-slate-300">
+            ${id.stdCityUtc} · <span class="font-semibold text-white">${id.stdLocal}</span>
+          </div>
+        </div>
+
+        <!-- Recuadro 5: STA -->
+        <div class="bg-slatebg border border-slate-800/90 rounded-xl p-3 flex flex-col justify-center space-y-1 text-xs">
+          <div class="font-bold text-white">
+            ${id.staAirport} · <span class="text-emerald-300 font-mono">${id.staZulu}</span>
+          </div>
+          <div class="text-slate-300">
+            ${id.staCityUtc} · <span class="font-semibold text-white">${id.staLocal}</span>
+          </div>
+        </div>
+      `;
 
       const fw = f.fuelAndWeights;
       const minAlt = computeMinimumFuelToAlt(fw);
@@ -1314,6 +1358,7 @@
 
     // ==================== RENDER AIRPORTS + PROTECTED MANUAL NOTES ====================
     function renderAirports() {
+      updateStickyOffsets();
       const listEl = document.getElementById('airportListContainer');
       const detailEl = document.getElementById('airportDetailContainer');
       const codes = Object.keys(airportsData).sort();
@@ -1691,6 +1736,7 @@
       const hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE));
       updateApiKeyStatusUI(hasKey);
       updateConnectivityUI();
+      updateStickyOffsets();
 
       const loadedLocal = loadLocalState();
       if (!loadedLocal) {
@@ -1701,6 +1747,7 @@
       renderFleet();
       renderAirports();
 
+      window.addEventListener('resize', updateStickyOffsets);
       window.addEventListener('online', async () => {
         updateConnectivityUI();
         await syncNowWithFirebase();
