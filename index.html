@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly — EFB Dispatch, Fleet & Airports</title>
+  <title>Ready to Fly</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -24,80 +24,90 @@
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-sky-500/30">
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30 overflow-x-hidden">
 
   <!-- Top Bar -->
-  <header id="topHeader" class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-4 py-3">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 font-bold text-sm">
-          RTF
+  <header id="topHeader" class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-3 sm:px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
+          <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Online
+          </span>
+          <span id="syncStatusBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Firebase OK
+          </span>
         </div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
-            <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              Offline-First
-            </span>
-            <span id="syncStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-              Local listo
-            </span>
-          </div>
-          <p class="text-xs text-slate-400">EFB · Flight Dispatch, Fleet & Airports · Local + Firebase RTDB</p>
-        </div>
+
+        <!-- Navigation Tabs -->
+        <nav id="mainNavTabs" class="flex flex-wrap items-center gap-1 bg-slatebg p-1 rounded-xl border border-slate-800 max-w-full">
+          <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-sky-600 text-white transition">
+            Vuelos
+          </button>
+          <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition">
+            Flota
+          </button>
+          <button id="tabBtnAirports" onclick="switchTab('airports')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition">
+            Aeropuertos
+          </button>
+          <button onclick="syncNowWithFirebase()" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
+            Sync Firebase
+          </button>
+          <button id="tabBtnAI" onclick="openAIModal()" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 transition flex items-center gap-1.5">
+            <span>IA Foto</span>
+            <span id="apiKeyDot" class="w-2 h-2 rounded-full bg-slate-500" title="Estado API Key local"></span>
+          </button>
+        </nav>
       </div>
 
-      <!-- Navigation Tabs -->
-      <nav id="mainNavTabs" class="flex flex-wrap items-center gap-1.5 bg-slatebg p-1 rounded-xl border border-slate-800">
-        <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
-          Vuelos
-        </button>
-        <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
-          Flota
-        </button>
-        <button id="tabBtnAirports" onclick="switchTab('airports')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
-          Aeropuertos
-        </button>
-        <button onclick="syncNowWithFirebase()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
-          Sync Firebase
-        </button>
-        <button id="tabBtnAI" onclick="openAIModal()" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 transition flex items-center gap-1.5">
-          <span>IA Foto</span>
-          <span id="apiKeyDot" class="w-2 h-2 rounded-full bg-slate-500" title="Estado API Key local"></span>
-        </button>
-      </nav>
+      <!-- Sub-toolbar integrada en la misma franja superior para Aeropuertos -->
+      <div id="airportsSubToolbar" class="hidden pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-slate-300">Aeropuertos · Datos operativos y notas manuales</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAddAirportModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
+            + Añadir Aeropuerto
+          </button>
+          <button onclick="openAIModal('airports')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
+            Actualizar desde Foto (IA)
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
   <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 space-y-5">
+  <main class="flex-1 max-w-7xl w-full min-w-0 mx-auto p-3 sm:p-4 space-y-5">
 
     <!-- ==================== TAB: VUELOS ==================== -->
-    <section id="viewFlight" class="space-y-5">
+    <section id="viewFlight" class="space-y-5 min-w-0">
 
       <!-- Flight Selector + Quick Elevation & Times Bar -->
-      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <div>
-            <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / OFP Activo</label>
-            <select id="flightSelect" onchange="onFlightSelectChange()" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-sky-500">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 min-w-0">
+        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 min-w-0 w-full xl:w-auto">
+          <div class="min-w-0 w-full sm:w-auto">
+            <label for="flightSelect" class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / OFP Activo</label>
+            <select id="flightSelect" onchange="onFlightSelectChange()" class="w-full max-w-full min-w-0 truncate bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-sky-500">
               <option value="ARE4908">ARE4908 · SBGR → SKBO (29NOV26 · EC-ODP)</option>
             </select>
           </div>
-          <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800">
-            <div class="text-[11px] text-slate-400">Origen Elevación</div>
-            <div id="hdrOriginElev" class="text-sm font-bold text-sky-300 tabular-nums">SBGR · 2.461 ft</div>
-          </div>
-          <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800">
-            <div class="text-[11px] text-slate-400">Destino Elevación</div>
-            <div id="hdrDestElev" class="text-sm font-bold text-emerald-300 tabular-nums">SKBO · 8.358 ft</div>
-          </div>
-          <div id="hdrAcftAlert" class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800 text-xs text-slate-300">
-            Aeronave: <span id="hdrAcftReg" class="font-bold text-white">EC-ODP</span>
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 min-w-0">
+            <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800 min-w-0">
+              <div class="text-[11px] text-slate-400">Origen Elevación</div>
+              <div id="hdrOriginElev" class="text-xs sm:text-sm font-bold text-sky-300 tabular-nums truncate">SBGR · 2.461 ft</div>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800 min-w-0">
+              <div class="text-[11px] text-slate-400">Destino Elevación</div>
+              <div id="hdrDestElev" class="text-xs sm:text-sm font-bold text-emerald-300 tabular-nums truncate">SKBO · 8.358 ft</div>
+            </div>
+            <div id="hdrAcftAlert" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-slatebg border border-slate-800 text-xs text-slate-300 flex items-center justify-between sm:block">
+              <span class="text-slate-400 sm:text-slate-300">Aeronave:</span>
+              <span id="hdrAcftReg" class="font-bold text-white sm:ml-1">EC-ODP</span>
+            </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button onclick="toggleParserBox()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
             Pegar / Parsear Texto PDF
           </button>
@@ -197,20 +207,12 @@
 
     <!-- ==================== TAB: AEROPUERTOS ==================== -->
     <section id="viewAirports" class="hidden space-y-4">
-      <div id="airportsStickyHeader" class="sticky z-20 bg-panel/95 backdrop-blur border-y border-x border-slate-800 shadow-lg shadow-black/40 rounded-b-2xl rounded-t-none px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-[top] duration-75">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
           <p class="text-xs text-slate-400">
             Los dispatches actualizan los datos operativos; tus notas añadidas a mano nunca se sobrescriben.
           </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
-            + Añadir Aeropuerto
-          </button>
-          <button onclick="openAIModal('airports')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
-            Actualizar desde Foto (IA)
-          </button>
         </div>
       </div>
 
@@ -763,37 +765,36 @@
       return snapshot;
     }
 
-    function setSyncBadge(text, mode = 'neutral') {
+    function setFirebaseOkIndicator(isOk) {
       const el = document.getElementById('syncStatusBadge');
       if (!el) return;
-      const styles = {
-        neutral: 'bg-slate-800 text-slate-300 border-slate-700',
-        ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-        warn: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-        err: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-      };
-      el.className = `text-[11px] px-2 py-0.5 rounded-full border ${styles[mode] || styles.neutral}`;
-      el.textContent = text;
+      if (isOk) {
+        el.textContent = 'Firebase OK';
+        el.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
     }
 
     function updateConnectivityUI() {
       const online = navigator.onLine;
       const badge = document.getElementById('offlineBadge');
       if (online) {
-        badge.textContent = 'Online · Offline-First';
+        badge.textContent = 'Online';
         badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
       } else {
-        badge.textContent = 'Sin conexión · Local';
+        badge.textContent = 'Offline';
         badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        setFirebaseOkIndicator(false);
       }
     }
 
     async function pushStateToFirebase() {
       if (!navigator.onLine) {
-        setSyncBadge('Guardado local (sin red)', 'warn');
+        setFirebaseOkIndicator(false);
         return false;
       }
-      setSyncBadge('Subiendo a Firebase...', 'neutral');
       try {
         const snapshot = buildFullSnapshot();
         const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`, {
@@ -802,27 +803,25 @@
           body: JSON.stringify(snapshot)
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        setSyncBadge('Sincronizado con Firebase', 'ok');
+        setFirebaseOkIndicator(true);
         return true;
       } catch {
-        setSyncBadge('Solo local (revisar red/reglas)', 'warn');
+        setFirebaseOkIndicator(false);
         return false;
       }
     }
 
     async function pullStateFromFirebase(applyIfNewer = true) {
       if (!navigator.onLine) {
-        setSyncBadge('Modo sin conexión · Local', 'warn');
+        setFirebaseOkIndicator(false);
         return false;
       }
-      setSyncBadge('Consultando Firebase...', 'neutral');
       try {
         const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const remote = await resp.json();
         if (!remote) {
-          await pushStateToFirebase();
-          return true;
+          return await pushStateToFirebase();
         }
         const remoteTs = Number(remote.updatedAt || 0);
         if (applyIfNewer && remoteTs > updatedAt) {
@@ -843,18 +842,19 @@
           renderFleet();
           renderAirports();
         }
-        setSyncBadge('Firebase al día', 'ok');
+        setFirebaseOkIndicator(true);
         return true;
       } catch {
-        setSyncBadge('Local activo (sin acceso nube)', 'warn');
+        setFirebaseOkIndicator(false);
         return false;
       }
     }
 
     async function syncNowWithFirebase() {
       saveLocalState();
-      await pullStateFromFirebase(true);
-      await pushStateToFirebase();
+      const pulled = await pullStateFromFirebase(true);
+      const pushed = await pushStateToFirebase();
+      setFirebaseOkIndicator(Boolean(pulled || pushed));
     }
 
     async function persistBothLocalAndFirebase() {
@@ -944,34 +944,46 @@
       };
     }
 
-    // ==================== NAVIGATION & STICKY OFFSET ====================
-    function updateStickyOffsets() {
-      const topHeader = document.getElementById('topHeader');
-      const stickyBar = document.getElementById('airportsStickyHeader');
-      if (topHeader && stickyBar) {
-        stickyBar.style.top = `${topHeader.offsetHeight}px`;
-      }
-    }
-
+    // ==================== NAVIGATION ====================
     function switchTab(tab) {
       document.getElementById('viewFlight').classList.toggle('hidden', tab !== 'flight');
       document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
       document.getElementById('viewAirports').classList.toggle('hidden', tab !== 'airports');
+      document.getElementById('airportsSubToolbar').classList.toggle('hidden', tab !== 'airports');
 
-      const activeCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition';
-      const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
+      const activeCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-sky-600 text-white transition';
+      const inactiveCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition';
 
       document.getElementById('tabBtnFlight').className = tab === 'flight' ? activeCls : inactiveCls;
       document.getElementById('tabBtnFleet').className = tab === 'fleet' ? activeCls : inactiveCls;
       document.getElementById('tabBtnAirports').className = tab === 'airports' ? activeCls : inactiveCls;
 
-      updateStickyOffsets();
       if (tab === 'fleet') renderFleet();
       if (tab === 'airports') renderAirports();
     }
 
+    function onFlightSelectChange() {
+      const sel = document.getElementById('flightSelect');
+      if (sel && flightsData[sel.value]) {
+        activeFlightKey = sel.value;
+        saveLocalState();
+        renderFlight();
+      }
+    }
+
     // ==================== RENDER FLIGHT DISPLAY ====================
     function renderFlight() {
+      const selectEl = document.getElementById('flightSelect');
+      const keys = Object.keys(flightsData);
+      if (keys.length && selectEl) {
+        if (!flightsData[activeFlightKey]) activeFlightKey = keys[0];
+        selectEl.innerHTML = keys.map(k => {
+          const item = flightsData[k];
+          const label = `${k} · ${item.id?.origin || ''} → ${item.id?.destination || ''} (${item.id?.date || ''} · ${item.id?.registration || ''})`;
+          return `<option value="${k}" ${k === activeFlightKey ? 'selected' : ''}>${label}</option>`;
+        }).join('');
+      }
+
       const f = flightsData[activeFlightKey];
       if (!f) return;
 
@@ -1239,10 +1251,11 @@
       if (!txt.trim()) return;
 
       const current = JSON.parse(JSON.stringify(flightsData[activeFlightKey]));
-      const totalMatch = txt.match(/\bTOTAL\b\s*(\d{4,6})/i) || txt.match(/(\d{4,6})\s*\n\s*TOTAL/i);
-      const zfwMatch = txt.match(/\bZFW\b\s*(\d{5,6})/i);
-      const towMatch = txt.match(/\bTOW\b\s*(\d{5,6})/i);
-      const lawMatch = txt.match(/\bLAW\b\s*(\d{5,6})/i);
+      const totalMatch = txt.match(/ TOTAL \s*(\d{4,6})/i) || txt.match(/(\d{4,6})\s*
+\s*TOTAL/i);
+      const zfwMatch = txt.match(/ ZFW \s*(\d{5,6})/i);
+      const towMatch = txt.match(/ TOW \s*(\d{5,6})/i);
+      const lawMatch = txt.match(/ LAW \s*(\d{5,6})/i);
 
       if (totalMatch) current.fuelAndWeights.totalFuelKg = Number(totalMatch[1]);
       if (zfwMatch) current.fuelAndWeights.zfwKg = Number(zfwMatch[1]);
@@ -1432,7 +1445,6 @@
 
     // ==================== RENDER AIRPORTS + PROTECTED MANUAL NOTES ====================
     function renderAirports() {
-      updateStickyOffsets();
       const listEl = document.getElementById('airportListContainer');
       const detailEl = document.getElementById('airportDetailContainer');
       const codes = Object.keys(airportsData).sort();
@@ -1810,7 +1822,6 @@
       const hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE));
       updateApiKeyStatusUI(hasKey);
       updateConnectivityUI();
-      updateStickyOffsets();
 
       const loadedLocal = loadLocalState();
       if (!loadedLocal) {
@@ -1820,17 +1831,14 @@
       renderFlight();
       renderFleet();
       renderAirports();
-      updateStickyOffsets();
 
-      window.addEventListener('resize', updateStickyOffsets);
-      window.addEventListener('scroll', updateStickyOffsets, { passive: true });
       window.addEventListener('online', async () => {
         updateConnectivityUI();
         await syncNowWithFirebase();
       });
       window.addEventListener('offline', () => {
         updateConnectivityUI();
-        setSyncBadge('Sin conexión · Local', 'warn');
+        setFirebaseOkIndicator(false);
       });
 
       await pullStateFromFirebase(true);
