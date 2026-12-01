@@ -2433,10 +2433,10 @@
       const diffDays = Math.ceil((exp.getTime() - REF_DATE.getTime()) / (1000 * 60 * 60 * 24));
       if (diffDays <= 0) {
         return {
-          badgeText: diffDays === 0 ? `${valueStr} · Vence hoy` : `${valueStr} · Caducado`,
+          badgeText: 'Caducado',
           dotClass: 'bg-rose-500',
           pillClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
-          daysInfo: diffDays === 0 ? 'Vence en 0 d' : `Caducado hace ${Math.abs(diffDays)} d`
+          daysInfo: diffDays < 0 ? `Hace ${Math.abs(diffDays)} d` : 'Vence hoy'
         };
       }
       if (diffDays <= 15) {
@@ -3131,7 +3131,7 @@
         const exp = parseExpiryDate(c.value);
         if (!exp) continue;
         const diffDays = Math.ceil((exp.getTime() - REF_DATE.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDays <= 0) hasRed = true;
+        if (diffDays < 0) hasRed = true;
         else if (diffDays <= 15) hasYellow = true;
       }
       if (hasRed) return 'bg-rose-500';
