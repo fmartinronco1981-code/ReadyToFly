@@ -394,7 +394,43 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-300 mb-1">Foto / Captura de documento</label>
-          <input id="aiPhotoInput" type="file" accept="image/*" onchange="handlePhotoSelected(event)" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white hover:file:bg-sky-500" />
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="startLiveCamera()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+              Tomar foto
+            </button>
+            <button type="button" onclick="document.getElementById('aiPhotoInput').click()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              Elegir archivo
+            </button>
+            <button type="button" onclick="clearSelectedPhoto()" id="btnClearPhoto" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 transition">
+              Repetir / Quitar
+            </button>
+          </div>
+          <input id="aiPhotoInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(event)" class="hidden" />
+          <p id="cameraStatusMsg" class="text-[11px] text-slate-400 mt-1">Usa la cámara en vivo o selecciona una imagen desde el dispositivo.</p>
+        </div>
+      </div>
+
+      <!-- Cámara en vivo (getUserMedia con fallback automático a input capture) -->
+      <div id="liveCameraBox" class="hidden bg-slatebg border border-emerald-500/35 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-emerald-300">Cámara activa</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="switchCameraFacing()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+              Cambiar cámara
+            </button>
+            <button type="button" onclick="stopLiveCamera()" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+              Cerrar cámara
+            </button>
+          </div>
+        </div>
+        <div class="relative rounded-xl overflow-hidden bg-black border border-slate-800">
+          <video id="aiCameraVideo" autoplay playsinline muted class="w-full max-h-60 object-contain mx-auto"></video>
+        </div>
+        <canvas id="aiCameraCanvas" class="hidden"></canvas>
+        <div class="flex justify-end">
+          <button type="button" onclick="capturePhotoFromVideo()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+            Capturar foto
+          </button>
         </div>
       </div>
 
@@ -438,7 +474,7 @@
     // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
-    const STATE_STORAGE_KEY = 'rtf_offline_state_v9';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v10';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
     function makeBaseCertificates(arcDate, insuranceDate, defibDate = '31-12-2026', vestsDate = '31-12-2026') {
@@ -2269,8 +2305,98 @@
       document.getElementById('aiModal').classList.remove('hidden');
     }
 
+    let cameraStream = null;
+    let currentFacingMode = 'environment';
+
     function closeAIModal() {
+      stopLiveCamera();
       document.getElementById('aiModal').classList.add('hidden');
+    }
+
+    function setCameraStatus(msg) {
+      const el = document.getElementById('cameraStatusMsg');
+      if (el) el.textContent = msg;
+    }
+
+    function applyDataUrlPhoto(dataUrl, mimeType = 'image/jpeg') {
+      if (!dataUrl || !dataUrl.startsWith('data:')) return;
+      currentPhotoMime = mimeType || 'image/jpeg';
+      currentPhotoBase64 = dataUrl.split(',')[1] || null;
+      document.getElementById('aiPhotoPreview').src = dataUrl;
+      document.getElementById('aiPhotoPreviewWrap').classList.remove('hidden');
+      document.getElementById('btnClearPhoto').classList.remove('hidden');
+      discardAIProposal();
+    }
+
+    function clearSelectedPhoto() {
+      currentPhotoBase64 = null;
+      currentPhotoMime = null;
+      const fileInput = document.getElementById('aiPhotoInput');
+      if (fileInput) fileInput.value = '';
+      const preview = document.getElementById('aiPhotoPreview');
+      if (preview) preview.src = '';
+      document.getElementById('aiPhotoPreviewWrap').classList.add('hidden');
+      document.getElementById('btnClearPhoto').classList.add('hidden');
+      discardAIProposal();
+      setCameraStatus('Imagen limpiada. Puedes tomar otra foto o elegir un archivo.');
+    }
+
+    async function startLiveCamera() {
+      const box = document.getElementById('liveCameraBox');
+      const video = document.getElementById('aiCameraVideo');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraStatus('Cámara directa no soportada aquí; abriendo selector de cámara/archivo...');
+        document.getElementById('aiPhotoInput').click();
+        return;
+      }
+
+      stopLiveCamera();
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: currentFacingMode } },
+          audio: false
+        });
+        video.srcObject = cameraStream;
+        box.classList.remove('hidden');
+        setCameraStatus(currentFacingMode === 'environment' ? 'Cámara trasera activa.' : 'Cámara delantera activa.');
+      } catch {
+        setCameraStatus('Sin acceso directo a cámara en el navegador; abriendo selector nativo...');
+        document.getElementById('aiPhotoInput').click();
+      }
+    }
+
+    function stopLiveCamera() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+      const video = document.getElementById('aiCameraVideo');
+      if (video) video.srcObject = null;
+      const box = document.getElementById('liveCameraBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    async function switchCameraFacing() {
+      currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+      await startLiveCamera();
+    }
+
+    function capturePhotoFromVideo() {
+      const video = document.getElementById('aiCameraVideo');
+      const canvas = document.getElementById('aiCameraCanvas');
+      if (!video || !video.videoWidth || !video.videoHeight) {
+        setCameraStatus('No hay fotograma listo todavía; reintenta o elige archivo.');
+        return;
+      }
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      applyDataUrlPhoto(dataUrl, 'image/jpeg');
+      stopLiveCamera();
+      setCameraStatus('Foto capturada lista para analizar.');
     }
 
     function saveLocalApiKey() {
@@ -2301,13 +2427,13 @@
     function handlePhotoSelected(event) {
       const file = event.target.files?.[0];
       if (!file) return;
-      currentPhotoMime = file.type || 'image/jpeg';
+      stopLiveCamera();
+      const mime = file.type || 'image/jpeg';
       const reader = new FileReader();
       reader.onload = () => {
         const result = String(reader.result || '');
-        document.getElementById('aiPhotoPreview').src = result;
-        document.getElementById('aiPhotoPreviewWrap').classList.remove('hidden');
-        currentPhotoBase64 = result.split(',')[1] || null;
+        applyDataUrlPhoto(result, mime);
+        setCameraStatus(`Archivo cargado: ${file.name}`);
       };
       reader.readAsDataURL(file);
     }
