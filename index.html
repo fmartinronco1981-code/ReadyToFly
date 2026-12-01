@@ -4080,57 +4080,49 @@
       }
     }
 
-    async function callSingleGeminiModel(modelName, apiKey, prompt, mimeType, base64Data, parentSignal) {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 35000);
-      const onParentAbort = () => controller.abort();
-      if (parentSignal) {
-        if (parentSignal.aborted) controller.abort();
-        else parentSignal.addEventListener('abort', onParentAbort, { once: true });
-      }
-
+    async function callSingleGeminiModel(modelName, apiKey, prompt, mimeType, base64Data, signal) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const parts = [{ text: prompt }];
       if (base64Data) {
         parts.push({
-          inlineData: {
-            mimeType: mimeType || 'image/jpeg',
+          inline_data: {
+            mime_type: mimeType || 'image/jpeg',
             data: base64Data
           }
         });
       }
 
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const resp = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
+      const payloadBody = {
+        contents: [{ parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1
+        }
+      };
 
-        const data = await resp.json().catch(() => ({}));
-        if (!resp.ok) {
-          const msg = data?.error?.message || `HTTP ${resp.status}`;
-          throw new Error(`${modelName}: ${msg}`);
-        }
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify(payloadBody)
+      });
 
-        const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (!textOut.trim()) {
-          throw new Error(`${modelName}: respuesta vacía`);
-        }
-        return parseJsonLoose(textOut);
-      } finally {
-        clearTimeout(timeoutId);
-        if (parentSignal) {
-          parentSignal.removeEventListener('abort', onParentAbort);
-        }
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const apiErrMsg = data?.error?.message || `HTTP ${resp.status}`;
+        throw new Error(`[${modelName}] ${apiErrMsg}`);
       }
+
+      const rawText = (data?.candidates?.[0]?.content?.parts || [])
+        .map(p => p?.text || '')
+        .join('')
+        .trim();
+
+      if (!rawText) {
+        throw new Error(`[${modelName}] Respuesta vacía`);
+      }
+
+      return parseJsonLoose(rawText);
     }
 
     async function callGeminiVisionWithFallback(apiKey, prompt, mimeType, base64Data, parentSignal) {
@@ -4140,26 +4132,52 @@
         'gemini-2.0-flash',
         'gemini-2.0-flash-lite'
       ];
-      let firstError = null;
+      const errors = [];
 
       for (const modelName of candidateModels) {
         if (cancelledByUserAI || parentSignal?.aborted) {
           throw new DOMException('Aborted', 'AbortError');
         }
+
+        const modelController = new AbortController();
+        const modelTimeoutId = setTimeout(() => modelController.abort(), 25000);
+        const onParentAbort = () => modelController.abort();
+        if (parentSignal) {
+          if (parentSignal.aborted) {
+            modelController.abort();
+          } else {
+            parentSignal.addEventListener('abort', onParentAbort, { once: true });
+          }
+        }
+
         try {
           setAILiveBanner(`Consultando ${modelName}...`, 'info');
-          return await callSingleGeminiModel(modelName, apiKey, prompt, mimeType, base64Data, parentSignal);
+          updateApiKeyStatusUI(true, `Consultando ${modelName}...`);
+          return await callSingleGeminiModel(
+            modelName,
+            apiKey,
+            prompt,
+            mimeType,
+            base64Data,
+            modelController.signal
+          );
         } catch (err) {
-          if (err?.name === 'AbortError' || cancelledByUserAI) {
+          if (cancelledByUserAI || parentSignal?.aborted) {
             throw err;
           }
-          if (!firstError) {
-            firstError = err;
+          const msg = modelController.signal.aborted
+            ? `[${modelName}] Tiempo de espera agotado (25 s)`
+            : String(err?.message || err);
+          errors.push(msg);
+        } finally {
+          clearTimeout(modelTimeoutId);
+          if (parentSignal) {
+            parentSignal.removeEventListener('abort', onParentAbort);
           }
         }
       }
 
-      throw firstError || new Error('No se pudo obtener respuesta de Gemini.');
+      throw new Error(errors.join(' · ') || 'No se pudo obtener respuesta de Gemini.');
     }
 
     function buildFlightProposalFromAI(parsed) {
@@ -4173,21 +4191,26 @@
       const srcRoute = parsed.route || parsed.ruta || {};
       const srcNotes = parsed.dispatchNotes || parsed.avisos || [];
 
-      const merged = normalizeFlightRecord({
+      const originVal = String(srcId.origin || srcId.origen || base.id.origin || '').trim().toUpperCase();
+      const destVal = String(srcId.destination || srcId.destino || base.id.destination || '').trim().toUpperCase();
+
+      return normalizeFlightRecord({
         ...base,
         id: {
           ...base.id,
-          planCodeLine: srcId.planCodeLine || srcId.flightCode || base.id.planCodeLine,
-          origin: srcId.origin || srcId.origen || base.id.origin,
-          originElev: srcId.originElev || base.id.originElev,
-          destination: srcId.destination || srcId.destino || base.id.destination,
-          destElev: srcId.destElev || base.id.destElev,
-          mach: srcId.mach || base.id.mach,
+          planCodeLine: srcId.planCodeLine || srcId.flightCode || parsed.flightKey || base.id.planCodeLine,
+          origin: originVal,
+          originElev: srcId.originElev ?? base.id.originElev,
+          destination: destVal,
+          destElev: srcId.destElev ?? base.id.destElev,
+          mach: srcId.mach ?? base.id.mach,
           date: srcId.date || srcId.fecha || base.id.date,
-          registration: srcId.registration || srcId.matricula || base.id.registration,
+          registration: String(srcId.registration || srcId.matricula || base.id.registration || '').trim().toUpperCase(),
+          stdAirport: originVal || base.id.stdAirport,
           stdZulu: srcId.stdZulu || srcId.originZulu || base.id.stdZulu,
           stdLocal: srcId.stdLocal || srcId.originLocal || base.id.stdLocal,
           stdCityUtc: srcId.stdCityUtc || base.id.stdCityUtc,
+          staAirport: destVal || base.id.staAirport,
           staZulu: srcId.staZulu || srcId.destZulu || base.id.staZulu,
           staLocal: srcId.staLocal || srcId.destLocal || base.id.staLocal,
           staCityUtc: srcId.staCityUtc || base.id.staCityUtc
@@ -4201,13 +4224,15 @@
           towLimitKg: srcFw.towLimitKg ?? srcFw.towLimit ?? base.fuelAndWeights.towLimitKg,
           lawKg: srcFw.lawKg ?? srcFw.law ?? base.fuelAndWeights.lawKg,
           lawLimitKg: srcFw.lawLimitKg ?? srcFw.lawLimit ?? base.fuelAndWeights.lawLimitKg,
-          totalFuelKg: srcFw.totalFuelKg ?? srcFw.totalFuel ?? base.fuelAndWeights.totalFuelKg
+          totalFuelKg: srcFw.totalFuelKg ?? srcFw.totalFuel ?? base.fuelAndWeights.totalFuelKg,
+          alternateFuelKg: srcFw.alternateFuelKg ?? srcFw.alternateFuel ?? base.fuelAndWeights.alternateFuelKg,
+          finalReserveFuelKg: srcFw.finalReserveFuelKg ?? srcFw.finalReserveFuel ?? base.fuelAndWeights.finalReserveFuelKg
         },
         arrival: {
           ...base.arrival,
-          destAirport: srcArr.destAirport || srcId.destination || base.arrival.destAirport,
+          destAirport: String(srcArr.destAirport || destVal || base.arrival.destAirport || '').trim().toUpperCase(),
           destEstFuelTonnes: srcArr.destEstFuelTonnes ?? srcArr.destFuelTonnes ?? base.arrival.destEstFuelTonnes,
-          altAirport: srcArr.altAirport || base.arrival.altAirport,
+          altAirport: String(srcArr.altAirport || base.arrival.altAirport || 'SKCL').trim().toUpperCase(),
           altEstFuelTonnes: srcArr.altEstFuelTonnes ?? srcArr.altFuelTonnes ?? base.arrival.altEstFuelTonnes
         },
         navlog: {
@@ -4219,13 +4244,14 @@
         },
         route: {
           ...base.route,
+          departure: srcRoute.departure || originVal || base.route.departure,
+          arrival: srcRoute.arrival || destVal || base.route.arrival,
           waypoints: srcRoute.waypoints || base.route.waypoints,
-          flightLevel: srcRoute.flightLevel || base.route.flightLevel
+          flightLevel: srcRoute.flightLevel || base.route.flightLevel,
+          windComponent: srcRoute.windComponent || base.route.windComponent
         },
         dispatchNotes: Array.isArray(srcNotes) && srcNotes.length ? srcNotes : base.dispatchNotes
       }, activeFlightKey);
-
-      return merged;
     }
 
     function buildFleetProposalFromAI(parsed) {
@@ -4247,8 +4273,12 @@
     }
 
     function buildAirportsProposalFromAI(parsed) {
+      const sourceObj = parsed?.airports && typeof parsed.airports === 'object'
+        ? Object.values(parsed.airports)[0] || parsed
+        : parsed;
+
       const defaultIcao = selectedAirportIcao || 'SKBO';
-      const icao = String(parsed?.icao || parsed?.airport || defaultIcao).trim().toUpperCase();
+      const icao = String(sourceObj?.icao || sourceObj?.airport || parsed?.icao || defaultIcao).trim().toUpperCase();
       const prev = airportsData[icao] || {
         icao,
         elevation: '',
@@ -4260,10 +4290,10 @@
         briefing: createDefaultBriefing(icao)
       };
 
-      const brSrc = parsed?.briefing || {};
+      const brSrc = sourceObj?.briefing || parsed?.briefing || {};
       const rwyAltRaw = Array.isArray(brSrc.runwayAltitudes)
         ? brSrc.runwayAltitudes
-        : (Array.isArray(parsed?.runwayAltitudes) ? parsed.runwayAltitudes : []);
+        : (Array.isArray(sourceObj?.runwayAltitudes) ? sourceObj.runwayAltitudes : []);
 
       const normRwyAlt = rwyAltRaw.map(r => ({
         runway: String(r.runway || r.rwy || '').trim().toUpperCase(),
@@ -4275,24 +4305,26 @@
 
       const asList = (v) => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
 
-      const manualEntriesSrc = Array.isArray(parsed?.briefingNewEntries)
-        ? parsed.briefingNewEntries
-        : (Array.isArray(brSrc.manualEntries) ? brSrc.manualEntries : []);
+      const manualEntriesSrc = Array.isArray(sourceObj?.briefingNewEntries)
+        ? sourceObj.briefingNewEntries
+        : (Array.isArray(parsed?.briefingNewEntries)
+          ? parsed.briefingNewEntries
+          : (Array.isArray(brSrc.manualEntries) ? brSrc.manualEntries : []));
 
       const mergedBriefing = mergeBriefingObjects(
         prev.briefing || createDefaultBriefing(icao),
         {
-          headerTitle: brSrc.headerTitle || parsed?.headerTitle || prev.briefing?.headerTitle || icao,
-          revision: brSrc.revision || parsed?.revision || prev.briefing?.revision || '',
+          headerTitle: brSrc.headerTitle || sourceObj?.headerTitle || prev.briefing?.headerTitle || icao,
+          revision: brSrc.revision || sourceObj?.revision || prev.briefing?.revision || '',
           operationalInfo: Array.isArray(brSrc.operationalInfo) ? brSrc.operationalInfo : [],
           runwayCharacteristics: Array.isArray(brSrc.runwayCharacteristics) ? brSrc.runwayCharacteristics : [],
           runwayAltitudes: normRwyAlt,
           preferentialRwys: asList(brSrc.preferentialRwys),
-          rwyRestrictions: asList(brSrc.rwyRestrictions || parsed?.rwyRestrictions),
-          crewRequirements: asList(brSrc.crewRequirements || parsed?.crewRequirements),
-          warnings: asList(brSrc.warnings || parsed?.warnings),
+          rwyRestrictions: asList(brSrc.rwyRestrictions || sourceObj?.rwyRestrictions),
+          crewRequirements: asList(brSrc.crewRequirements || sourceObj?.crewRequirements),
+          warnings: asList(brSrc.warnings || sourceObj?.warnings),
           arrivalProcedures: asList(brSrc.arrivalProcedures),
-          missedApproach: asList(brSrc.missedApproach || parsed?.missedApproach),
+          missedApproach: asList(brSrc.missedApproach || sourceObj?.missedApproach),
           manualEntries: manualEntriesSrc
         },
         icao
@@ -4300,10 +4332,10 @@
 
       return {
         icao,
-        elevation: String(parsed?.elevation || prev.elevation || '').trim(),
-        category: String(parsed?.category || prev.category || '').trim(),
-        opHours: String(parsed?.opHours || prev.opHours || '').trim(),
-        runways: String(parsed?.runways || prev.runways || '').trim(),
+        elevation: String(sourceObj?.elevation || prev.elevation || '').trim(),
+        category: String(sourceObj?.category || prev.category || '').trim(),
+        opHours: String(sourceObj?.opHours || prev.opHours || '').trim(),
+        runways: String(sourceObj?.runways || prev.runways || '').trim(),
         manualNotes: Array.isArray(prev.manualNotes) ? prev.manualNotes : [],
         manualCustomFields: normalizeManualCustomFields(prev.manualCustomFields),
         briefing: mergedBriefing
@@ -4535,9 +4567,10 @@
     }
 
     async function runGeminiVisionExtraction() {
-      const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      const apiKey = (document.getElementById('aiApiKeyInput')?.value || localStorage.getItem(API_KEY_STORAGE) || '').trim();
       if (!apiKey) {
-        document.getElementById('aiSyncDetails').setAttribute('open', 'true');
+        const detailsEl = document.getElementById('aiSyncDetails');
+        if (detailsEl) detailsEl.setAttribute('open', 'true');
         setAILiveBanner('Falta la API Key de Google AI Studio. Ábrela arriba y guárdala en local.', 'err');
         updateApiKeyStatusUI(false, 'Falta la API key de Google AI Studio.');
         return;
@@ -4548,6 +4581,15 @@
         return;
       }
 
+      if (activeAIController) {
+        activeAIController.abort();
+        activeAIController = null;
+      }
+      if (activeAITimeoutId) {
+        clearTimeout(activeAITimeoutId);
+        activeAITimeoutId = null;
+      }
+
       const target = document.getElementById('aiTargetSelect').value;
       const extraNote = document.getElementById('aiExtraNote').value.trim();
 
@@ -4555,11 +4597,12 @@
       if (target === 'flight') {
         prompt = `Extrae los datos del plan de vuelo / navlog / loadsheet / OFP en esta imagen y responde EXCLUSIVAMENTE con JSON válido usando esta estructura:
 {
-  "id": { "planCodeLine": "", "origin": "", "destination": "", "mach": "", "date": "", "registration": "", "stdZulu": "", "stdLocal": "", "stdCityUtc": "", "staZulu": "", "staLocal": "", "staCityUtc": "" },
-  "fuelAndWeights": { "payloadKg": 0, "zfwKg": 0, "zfwLimitKg": 0, "towKg": 0, "towLimitKg": 0, "lawKg": 0, "lawLimitKg": 0, "totalFuelKg": 0 },
+  "flightKey": "",
+  "id": { "planCodeLine": "", "origin": "", "originElev": "", "destination": "", "destElev": "", "mach": "", "date": "", "registration": "", "stdZulu": "", "stdLocal": "", "stdCityUtc": "", "staZulu": "", "staLocal": "", "staCityUtc": "" },
+  "fuelAndWeights": { "payloadKg": 0, "zfwKg": 0, "zfwLimitKg": 0, "towKg": 0, "towLimitKg": 0, "lawKg": 0, "lawLimitKg": 0, "totalFuelKg": 0, "alternateFuelKg": 0, "finalReserveFuelKg": 0 },
   "arrival": { "destAirport": "", "destEstFuelTonnes": 0, "altAirport": "", "altEstFuelTonnes": 0 },
   "navlog": { "toc": "", "tocTemp": "", "preTodPoint": "", "turbulencePoints": "" },
-  "route": { "waypoints": "", "flightLevel": "" },
+  "route": { "departure": "", "arrival": "", "waypoints": "", "flightLevel": "", "windComponent": "" },
   "dispatchNotes": []
 }
 Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
@@ -4597,17 +4640,22 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
       const btnCancel = document.getElementById('btnCancelAI');
       cancelledByUserAI = false;
       activeAIController = new AbortController();
-      btnRun.disabled = true;
-      btnRun.textContent = 'Analizando foto...';
+      let timedOut = false;
+
+      if (btnRun) {
+        btnRun.disabled = true;
+        btnRun.textContent = 'Analizando foto...';
+      }
       if (btnCancel) btnCancel.classList.remove('hidden');
       setAILiveBanner('Enviando imagen a Gemini...', 'info');
       updateApiKeyStatusUI(true, 'Consultando Gemini...');
 
       activeAITimeoutId = setTimeout(() => {
+        timedOut = true;
         if (!cancelledByUserAI && activeAIController) {
           activeAIController.abort();
         }
-      }, 45000);
+      }, 65000);
 
       try {
         const parsed = await callGeminiVisionWithFallback(
@@ -4633,9 +4681,13 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
         setAILiveBanner('Lectura completada. Edita si lo necesitas y pulsa "Confirmar y Guardar".', 'ok');
         updateApiKeyStatusUI(true, 'Lectura completada. Revisa y confirma para guardar.');
       } catch (err) {
-        if (cancelledByUserAI || err?.name === 'AbortError') {
+        if (cancelledByUserAI) {
           setAILiveBanner('Análisis cancelado.', 'info');
-          updateApiKeyStatusUI(true, 'Análisis cancelado.');
+          updateApiKeyStatusUI(true, 'Análisis cancelado por el usuario.');
+        } else if (timedOut || err?.name === 'AbortError') {
+          const timeoutMsg = 'Tiempo de espera agotado. Pulsa de nuevo para reintentar.';
+          setAILiveBanner(timeoutMsg, 'err');
+          updateApiKeyStatusUI(true, timeoutMsg);
         } else {
           const errMsg = err?.message || String(err);
           setAILiveBanner(`Error IA: ${errMsg}`, 'err');
@@ -4647,8 +4699,10 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
           activeAITimeoutId = null;
         }
         activeAIController = null;
-        btnRun.disabled = false;
-        btnRun.textContent = 'Leer con IA y Rellenar Campos';
+        if (btnRun) {
+          btnRun.disabled = false;
+          btnRun.textContent = 'Leer con IA y Rellenar Campos';
+        }
         if (btnCancel) btnCancel.classList.add('hidden');
       }
     }
@@ -4703,8 +4757,7 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
         switchTab('airports');
       }
 
-      pendingAIProposal = null;
-      document.getElementById('aiValidationBox').classList.add('hidden');
+      discardAIProposal();
       closeAIModal();
       await persistBothLocalAndFirebase();
     }
