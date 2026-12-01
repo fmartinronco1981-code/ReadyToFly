@@ -92,25 +92,12 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="toggleParserBox()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
-            Pegar / Parsear Texto PDF
+          <button type="button" onclick="document.getElementById('attachFlightPlanInput').click()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition">
+            Adjuntar nuevo plan de vuelo
           </button>
+          <input id="attachFlightPlanInput" type="file" accept="application/pdf,image/*" onchange="handleAttachFlightPlan(event)" class="hidden" />
           <button onclick="openAIModal('flight')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
             Actualizar desde Foto (IA)
-          </button>
-        </div>
-      </div>
-
-      <!-- Optional Raw Dispatch Text Parser Box -->
-      <div id="parserBox" class="hidden bg-panel border border-sky-500/30 rounded-2xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-sky-300">Extractor de Texto de Dispatch (OFP / Navlog / Checklist / DDL / Ops Data)</h2>
-          <button onclick="toggleParserBox()" class="text-xs text-slate-400 hover:text-white">Cerrar</button>
-        </div>
-        <textarea id="rawOfpInput" rows="6" placeholder="Pega aquí el texto extraído del PDF del dispatch..." class="w-full bg-slatebg border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500"></textarea>
-        <div class="flex justify-end gap-2">
-          <button onclick="parseRawOfpToPreview()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
-            Extraer y Revisar Antes de Aplicar
           </button>
         </div>
       </div>
@@ -790,154 +777,84 @@
       }
     };
 
-    const DEFAULT_FLIGHTS_DATA = {
-      ARE4908: {
+    function createEmptyFlightTemplate(key = '') {
+      return {
         id: {
-          planCodeLine: '8130-ARE4908',
-          legCodeLine: 'SBGR - SKBO    GRU - BOG          EET  05:17',
-          origin: 'SBGR',
-          originElev: '2.461 ft',
-          destination: 'SKBO',
-          destElev: '8.358 ft',
-          mach: 'M0.80',
-          date: '29NOV26',
-          registration: 'EC-ODP',
-          stdAirport: 'SBGR',
-          stdZulu: '19:15Z',
-          stdCityUtc: 'Sao Paulo UTC-3',
-          stdLocal: '16:15',
-          staAirport: 'SKBO',
-          staZulu: '01:50Z',
-          staCityUtc: 'Bogotá UTC-5',
-          staLocal: '20:50'
+          planCodeLine: key || 'SIN PLAN CARGADO',
+          legCodeLine: 'Adjunta un nuevo plan de vuelo (PDF o imagen)',
+          origin: '—',
+          originElev: '—',
+          destination: '—',
+          destElev: '—',
+          mach: '—',
+          date: '—',
+          registration: '—',
+          stdAirport: '—',
+          stdZulu: '—',
+          stdCityUtc: '',
+          stdLocal: '—',
+          staAirport: '—',
+          staZulu: '—',
+          staCityUtc: '',
+          staLocal: '—'
         },
         fuelAndWeights: {
-          fuelItems: [
-            { label: 'TAXY FUEL', fuelKg: 800, time: '' },
-            { label: 'TRIP FUEL', fuelKg: 30095, time: '0517' },
-            { label: 'CONTINGENCY', fuelKg: 1505, time: '0018' },
-            { label: 'ALTN SKCL', fuelKg: 3515, time: '0039' },
-            { label: 'FINAL RES', fuelKg: 2132, time: '0030' },
-            { label: 'ADDITIONAL', fuelKg: 0, time: '0000' },
-            { label: 'EXTRA FUEL', fuelKg: 2848, time: '0040' },
-            { label: 'DISCRETIONARY', fuelKg: 0, time: '0000' }
-          ],
-          alternateFuelKg: 3515,
-          finalReserveFuelKg: 2132,
-          totalFuelKg: 40895,
-          totalTime: '0724',
-          tofReferenceKg: 40094,
-          payloadKg: 35159,
-          zfwKg: 158765,
-          zfwLimitKg: 168000,
-          towKg: 198859,
-          towLimitKg: 238000,
-          towLimitNote: '238.000 kg struct / 235.000 kg RWY 10L (TOF OFP 40.094 kg · MFOD 10.000 kg)',
-          lawKg: 168765,
-          lawLimitKg: 182000
+          fuelItems: [],
+          alternateFuelKg: 0,
+          finalReserveFuelKg: 0,
+          totalFuelKg: 0,
+          totalTime: '—',
+          tofReferenceKg: 0,
+          payloadKg: 0,
+          zfwKg: 0,
+          zfwLimitKg: 0,
+          towKg: 0,
+          towLimitKg: 0,
+          towLimitNote: '',
+          lawKg: 0,
+          lawLimitKg: 0
         },
         route: {
-          departure: 'SBGR (RWY 10L · SID AMVU6A)',
-          arrival: 'SKBO (RWY 14B · STAR EGEP5E)',
-          waypoints: 'AMVUL · GERTU · UL201 · ARPAR · UL201 · ANLUK · DCT · EGEPI',
-          flightLevel: 'FL360 / ARPAR FL380',
-          windComponent: 'AV WIND COMP P000 · AV ISA P10 · W/C ALTN SKCL: M001'
+          departure: '—',
+          arrival: '—',
+          waypoints: '—',
+          flightLevel: '—',
+          windComponent: '—'
         },
         navlog: {
-          toc: 'FL360 (00.24 · DTGO 2277)',
-          turbulencePoints: 'Sin puntos con turbulencia severa reportada en navlog; vigilar convección/viento en ruta UL201 y aproximación a SKBO/EGEP5E',
-          tocTemp: 'M039 (-39°C)',
-          preTodPoint: 'ANLUK · FL380 (04.23 · TOD en 05.02)'
+          toc: '—',
+          turbulencePoints: '—',
+          tocTemp: '—',
+          preTodPoint: '—'
         },
         arrival: {
-          destAirport: 'SKBO',
-          destEstFuelTonnes: 10.0,
-          destEstWeightTonnes: 168.8,
-          altAirport: 'SKCL',
-          altEstFuelTonnes: 6.5,
-          altEstWeightTonnes: 165.3
+          destAirport: '—',
+          destEstFuelTonnes: 0,
+          destEstWeightTonnes: 0,
+          altAirport: '—',
+          altEstFuelTonnes: 0,
+          altEstWeightTonnes: 0
         },
         checklistAndPayload: {
-          totalSeats: '288 (C20 Y268)',
-          performanceFactor: 'OFP 3.4 / FMS 1.4',
-          windRequest: 'NO (Software Thales EC-ODP no permite recibir vientos actualizados)',
-          paxExpected: '268 ADULTS',
-          paxPlanned: '268 ADULTS',
-          payloadExpectedKg: 35159,
-          payloadPlannedKg: 35500
+          totalSeats: '—',
+          performanceFactor: '—',
+          windRequest: '—',
+          paxExpected: '—',
+          paxPlanned: '—',
+          payloadExpectedKg: 0,
+          payloadPlannedKg: 0
         },
-        opsEngineerData: [
-          {
-            role: 'Origen',
-            icao: 'SBGR',
-            name: 'São Paulo / Guarulhos',
-            category: 'Bravo 2',
-            runways: [
-              'Runway 10R/28L — LVO RWY 10R · ILS CAT I RWY 28L · PCR MTOW',
-              'Runway 10L/28R — LVO RWY 10L · ILS CAT I RWY 28R · PCR MTOW'
-            ],
-            opHours: 'H24'
-          },
-          {
-            role: 'Destino',
-            icao: 'SKBO',
-            name: 'Bogotá / El Dorado',
-            category: 'Bravo 4',
-            runways: [
-              'Runway 14R/32L — LVO RWY 14R · RNAV/RNP RWY 32L · PCR MTOW',
-              'Runway 14L/32R — LVO RWY 14L · RNAV/RNP RWY 32R · PCR MTOW'
-            ],
-            opHours: 'H24 (restricciones nocturnas/franjas RWY 14/32 según horario Z)'
-          },
-          {
-            role: 'Alternativo 1',
-            icao: 'SKCL',
-            name: 'Cali / Alfonso Bonilla Aragón',
-            category: 'Bravo 2',
-            runways: [
-              'Runway 02/20 — ILS CAT I RWY 02 · RNAV/RNP RWY 20 · PCN MTOW'
-            ],
-            opHours: 'H24'
-          },
-          {
-            role: 'En Ruta (ETP/ENRALT)',
-            icao: 'SBCY · SBPV · SPQT',
-            name: 'Cuiabá · Porto Velho · Iquitos',
-            category: 'B2',
-            runways: [
-              'Runway 17/35 (SBCY) — A332 PCR 222.881 kg',
-              'Runway 01/19 (SBPV) — PCR MTOW',
-              'Runway 06/24 (SPQT) — A332 PCR 224.456 kg'
-            ],
-            opHours: 'H24 (SBCY Cat 7 1300-2359Z; ver notas OP-405A)'
-          }
-        ],
-        operationsManualRef: 'OM-A Cap. 8 / OM-B Aeródromos — Categoría y procedimientos de pista aplicables',
-        dispatchNotes: [
-          'MFOD planificado: 10.000 kg · TAXI out W26-27 SBGR: 800 kg · RWY 10L MTOW 235T.',
-          'BOG stand: esperar marshaller y wingwalkers antes de entrar; atención a interferencias GPS / láser.',
-          'PIC DVAZQUEZ · FO FMARTIN · DSP FRANK FELIZ · OCC PLM +34 670 063 701.'
-        ],
-        escapeRoutes: [
-          'A SPQT (antes de VUXEN): descender a FL180 y virar atrás por ruta hasta 20 NM de EGEPI; a 20 NM descender a FL100 hasta 100 NM de EGEPI y virar derecha directo a IQT.',
-          'A SKBO (después de VUXEN): descender a FL180 y continuar por ruta planificada hasta destino.'
-        ],
-        ddlItems: [
-          { code: '186852 / 001497-002', ata: '25', cat: 'NSRI', due: '10-02-2027', desc: 'Asiento 3D: mando entretenimiento no funciona.' },
-          { code: '187442 / 001534-001', ata: '25', cat: 'NSRI', due: '02-03-2027', desc: 'Fwd galley device assy disengaging (1F04A/B y 1F02A/B).' },
-          { code: '187649 / 001544-003', ata: '11', cat: 'NSRI', due: '07-03-2027', desc: 'Decal prohibited RH eng outboard ausente.' },
-          { code: '187650 / 001544-004', ata: '11', cat: 'NSRI', due: '07-03-2027', desc: 'Decal prohibited RH eng inboard ausente.' },
-          { code: '187653 / 001544-007', ata: '11', cat: 'NSRI', due: '07-03-2027', desc: 'Marca nivel aceite en fan cowl outboard ausente.' },
-          { code: '188016 / 001568-001', ata: '44', cat: 'NSRI', due: '18-03-2027', desc: 'Mando 2K no funciona.' },
-          { code: '188204 / 001578-001', ata: '25', cat: 'NSRI', due: '24-03-2027', desc: 'Galley 4 fwd: 1 tornillo ausente y 1 flojo en rejilla ventilación.' },
-          { code: '188240 / 001580-001', ata: '25', cat: 'NSRI', due: '25-03-2027', desc: 'Asiento 10K: pegatina indicación mascarilla oxígeno PSU ausente.' },
-          { code: '188370 / 001585-002', ata: '25', cat: 'NSRI', due: '27-03-2027', desc: 'Aft galley: luz air chiller izquierda inoperativa.' },
-          { code: '188371 / 001585-001', ata: '25', cat: 'NSRI', due: '27-03-2027', desc: 'Aft galley: luz air chiller derecha inoperativa.' }
-        ]
-      }
-    };
+        opsEngineerData: [],
+        operationsManualRef: '',
+        dispatchNotes: [],
+        escapeRoutes: [],
+        ddlItems: []
+      };
+    }
 
-    let activeFlightKey = 'ARE4908';
+    const DEFAULT_FLIGHTS_DATA = {};
+
+    let activeFlightKey = '';
     let selectedFleetReg = 'EC-ODP';
     let selectedAirportIcao = 'SBGR';
     let flightsData = JSON.parse(JSON.stringify(DEFAULT_FLIGHTS_DATA));
@@ -1210,7 +1127,13 @@ function ensureFleetHasBaseEquipment(list) {
         const raw = localStorage.getItem(STATE_STORAGE_KEY);
         if (!raw) return false;
         const parsed = JSON.parse(raw);
-        if (parsed.flights && Object.keys(parsed.flights).length) flightsData = parsed.flights;
+        if (parsed.flights && typeof parsed.flights === 'object') {
+          const filtered = {};
+          for (const [k, v] of Object.entries(parsed.flights)) {
+            if (String(k).toUpperCase() !== 'ARE4908') filtered[k] = v;
+          }
+          flightsData = filtered;
+        }
         if (Array.isArray(parsed.fleet) && parsed.fleet.length) {
           fleetData = ensureFleetHasBaseEquipment(parsed.fleet).map(ac => {
             if (ac.reg === 'EC-MAJ') {
@@ -1225,7 +1148,11 @@ function ensureFleetHasBaseEquipment(list) {
         }
         airportsData = applyDispatchAirportUpdates(DEFAULT_AIRPORTS_DATA, parsed.airports, { keepExistingManualNotes: true });
         airportsData = mergeManualNotesOnly(airportsData, parsed.airports);
-        if (parsed.activeFlightKey && flightsData[parsed.activeFlightKey]) activeFlightKey = parsed.activeFlightKey;
+        if (parsed.activeFlightKey && String(parsed.activeFlightKey).toUpperCase() !== 'ARE4908' && flightsData[parsed.activeFlightKey]) {
+          activeFlightKey = parsed.activeFlightKey;
+        } else {
+          activeFlightKey = Object.keys(flightsData)[0] || '';
+        }
         if (parsed.selectedFleetReg) selectedFleetReg = parsed.selectedFleetReg;
         if (parsed.selectedAirportIcao && airportsData[parsed.selectedAirportIcao]) {
           selectedAirportIcao = parsed.selectedAirportIcao;
@@ -1309,7 +1236,13 @@ function ensureFleetHasBaseEquipment(list) {
         }
         const remoteTs = Number(remote.updatedAt || 0);
         if (applyIfNewer && remoteTs > updatedAt) {
-          if (remote.flights && Object.keys(remote.flights).length) flightsData = remote.flights;
+          if (remote.flights && typeof remote.flights === 'object') {
+            const filteredRemote = {};
+            for (const [k, v] of Object.entries(remote.flights)) {
+              if (String(k).toUpperCase() !== 'ARE4908') filteredRemote[k] = v;
+            }
+            flightsData = filteredRemote;
+          }
           if (Array.isArray(remote.fleet) && remote.fleet.length) {
             fleetData = ensureFleetHasBaseEquipment(remote.fleet);
           }
@@ -1463,9 +1396,42 @@ function ensureFleetHasBaseEquipment(list) {
     }
 
     // ==================== RENDER FLIGHT DISPLAY ====================
+    function syncFlightSelectorUI() {
+      const sel = document.getElementById('flightSelect');
+      if (!sel) return;
+      const keys = Object.keys(flightsData).filter(k => String(k).toUpperCase() !== 'ARE4908');
+      if (!keys.length) {
+        activeFlightKey = '';
+        sel.innerHTML = '<option value="">Sin plan de vuelo cargado (adjunta uno)</option>';
+        return;
+      }
+      if (!activeFlightKey || !flightsData[activeFlightKey]) {
+        activeFlightKey = keys[0];
+      }
+      sel.innerHTML = keys.map(k => {
+        const fl = flightsData[k];
+        const orig = fl?.id?.origin || '—';
+        const dest = fl?.id?.destination || '—';
+        const dt = fl?.id?.date || '';
+        const reg = fl?.id?.registration || '';
+        const label = [k, `${orig} → ${dest}`, dt, reg].filter(Boolean).join(' · ');
+        return `<option value="${k}">${label}</option>`;
+      }).join('');
+      sel.value = activeFlightKey;
+    }
+
+    function onFlightSelectChange() {
+      const sel = document.getElementById('flightSelect');
+      if (sel && sel.value && flightsData[sel.value]) {
+        activeFlightKey = sel.value;
+        saveLocalState();
+        renderFlight();
+      }
+    }
+
     function renderFlight() {
-      const f = flightsData[activeFlightKey];
-      if (!f) return;
+      syncFlightSelectorUI();
+      const f = flightsData[activeFlightKey] || createEmptyFlightTemplate('');
 
       const id = f.id;
       const ddlCount = Array.isArray(f.ddlItems) ? f.ddlItems.length : 0;
@@ -1746,9 +1712,37 @@ function ensureFleetHasBaseEquipment(list) {
       `;
     }
 
-    // ==================== RAW OFP TEXT PARSER ====================
-    function toggleParserBox() {
-      document.getElementById('parserBox').classList.toggle('hidden');
+    // ==================== ATTACH NEW FLIGHT PLAN (PDF / IMAGE) ====================
+    function handleAttachFlightPlan(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const resultUrl = String(ev.target?.result || '');
+        const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg');
+        const base64 = resultUrl.includes(',') ? resultUrl.split(',')[1] : null;
+        if (!base64) return;
+
+        currentPhotoMime = mime;
+        currentPhotoBase64 = base64;
+        openAIModal('flight');
+
+        const previewImg = document.getElementById('aiPhotoPreview');
+        const previewWrap = document.getElementById('aiPhotoPreviewWrap');
+        if (mime === 'application/pdf') {
+          if (previewImg) previewImg.src = '';
+          if (previewWrap) previewWrap.classList.add('hidden');
+          setCameraStatus(`PDF adjuntado: ${file.name}. Pulsa "Analizar Foto con AI Studio".`);
+        } else {
+          if (previewImg) previewImg.src = resultUrl;
+          if (previewWrap) previewWrap.classList.remove('hidden');
+          setCameraStatus(`Plan de vuelo adjuntado: ${file.name}. Pulsa "Analizar Foto con AI Studio".`);
+        }
+        document.getElementById('btnClearPhoto')?.classList.remove('hidden');
+        discardAIProposal();
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
     }
 
     function parseRawOfpToPreview() {
@@ -2695,6 +2689,13 @@ Reglas obligatorias:
       const { target, data } = pendingAIProposal;
 
       if (target === 'flight') {
+        const newFlightCode = String(data?.id?.planCodeLine || '').trim().split(/\s+/)[0]
+          || [data?.id?.origin, data?.id?.destination, data?.id?.date].filter(Boolean).join('_')
+          || `PLAN_${Date.now()}`;
+        if (!activeFlightKey || !flightsData[activeFlightKey]) {
+          activeFlightKey = newFlightCode;
+          flightsData[activeFlightKey] = createEmptyFlightTemplate(activeFlightKey);
+        }
         const current = flightsData[activeFlightKey];
         if (data.fuelAndWeights) Object.assign(current.fuelAndWeights, data.fuelAndWeights);
         if (data.id) Object.assign(current.id, data.id);
