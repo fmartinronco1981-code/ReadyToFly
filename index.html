@@ -294,6 +294,13 @@
           <label class="block font-semibold text-slate-300 mb-1">Pistas</label>
           <input id="newAptRunways" type="text" placeholder="Ej: RWY 14R/32L · RWY 14L/32R" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
+        <div class="sm:col-span-2 border-t border-slate-800 pt-3 space-y-2">
+          <div class="font-semibold text-emerald-300">Campo extra añadido a mano (no lo sobrescribe dispatch)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="newAptCustomLabel" type="text" placeholder="Nombre del dato (Ej: Handling / Slot)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
+            <input id="newAptCustomValue" type="text" placeholder="Valor (Ej: South / PPR requerido)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
       </div>
 
       <div class="flex justify-end gap-2 pt-2">
@@ -707,7 +714,32 @@
       });
     }
 
-    function applyDispatchAirportUpdates(currentMap, incomingMap, options = { keepExistingManualNotes: true }) {
+    function normalizeManualCustomFields(rawFields) {
+      if (!rawFields) return [];
+      if (Array.isArray(rawFields)) {
+        return rawFields
+          .filter(item => item && (item.label || item.value))
+          .map((item, i) => ({
+            id: item.id || `cf_${i}_${Math.random().toString(36).slice(2, 6)}`,
+            label: String(item.label || 'Campo').trim(),
+            value: String(item.value || '').trim(),
+            manual: true
+          }));
+      }
+      if (typeof rawFields === 'object') {
+        return Object.entries(rawFields)
+          .filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '')
+          .map(([k, v], i) => ({
+            id: `cf_${k}_${i}`,
+            label: String(k).trim(),
+            value: String(v).trim(),
+            manual: true
+          }));
+      }
+      return [];
+    }
+
+    function applyDispatchAirportUpdates(currentMap, incomingMap, options = { keepExistingManualNotes: true, keepExistingManualFields: true }) {
       const next = JSON.parse(JSON.stringify(currentMap || {}));
       if (!incomingMap || typeof incomingMap !== 'object') return next;
 
@@ -723,31 +755,35 @@
           opHours: '',
           runways: '',
           opsAlerts: '',
-          manualNotes: []
+          manualNotes: [],
+          manualCustomFields: []
         };
 
-        const preservedManualNotes = options.keepExistingManualNotes
+        const preservedManualNotes = options.keepExistingManualNotes !== false
           ? (Array.isArray(prev.manualNotes) ? prev.manualNotes : [])
           : [];
 
+        const preservedManualFields = options.keepExistingManualFields !== false
+          ? normalizeManualCustomFields(prev.manualCustomFields)
+          : [];
+
+        const manualLockedFields = Array.isArray(prev.manualLockedFields) ? prev.manualLockedFields : [];
+        const hasVal = (prop) => Object.prototype.hasOwnProperty.call(info, prop) && info[prop] !== undefined && String(info[prop]).trim() !== '';
+        const pickDispatchField = (prop, fallback) => {
+          if (manualLockedFields.includes(prop)) return fallback;
+          return hasVal(prop) ? info[prop] : fallback;
+        };
+
         next[icao] = {
           icao,
-          elevation: Object.prototype.hasOwnProperty.call(info, 'elevation') && info.elevation !== undefined
-            ? info.elevation
-            : prev.elevation,
-          category: Object.prototype.hasOwnProperty.call(info, 'category') && info.category !== undefined
-            ? info.category
-            : prev.category,
-          opHours: Object.prototype.hasOwnProperty.call(info, 'opHours') && info.opHours !== undefined
-            ? info.opHours
-            : prev.opHours,
-          runways: Object.prototype.hasOwnProperty.call(info, 'runways') && info.runways !== undefined
-            ? info.runways
-            : prev.runways,
-          opsAlerts: Object.prototype.hasOwnProperty.call(info, 'opsAlerts') && info.opsAlerts !== undefined
-            ? info.opsAlerts
-            : (prev.opsAlerts || ''),
-          manualNotes: preservedManualNotes
+          elevation: pickDispatchField('elevation', prev.elevation),
+          category: pickDispatchField('category', prev.category),
+          opHours: pickDispatchField('opHours', prev.opHours),
+          runways: pickDispatchField('runways', prev.runways),
+          opsAlerts: pickDispatchField('opsAlerts', prev.opsAlerts || ''),
+          manualNotes: preservedManualNotes,
+          manualCustomFields: preservedManualFields,
+          manualLockedFields
         };
       }
       return next;
@@ -766,10 +802,21 @@
         for (const n of existing) mapById.set(n.id || `${n.title}__${n.text}`, n);
         for (const n of incoming) {
           if (n && (n.title || n.text)) {
-            mapById.set(n.id || `${n.title}__${n.text}`, n);
+            const key = n.id || `${n.title}__${n.text}`;
+            if (!mapById.has(key)) mapById.set(key, n);
           }
         }
         next[icao].manualNotes = Array.from(mapById.values());
+
+        const existingFields = normalizeManualCustomFields(next[icao].manualCustomFields);
+        const incomingFields = normalizeManualCustomFields(info?.manualCustomFields);
+        const fieldMap = new Map();
+        for (const cf of existingFields) fieldMap.set(cf.id || cf.label.toLowerCase(), cf);
+        for (const cf of incomingFields) {
+          const fKey = cf.id || cf.label.toLowerCase();
+          if (!fieldMap.has(fKey)) fieldMap.set(fKey, cf);
+        }
+        next[icao].manualCustomFields = Array.from(fieldMap.values());
       }
       return next;
     }
@@ -1650,6 +1697,24 @@
           </button>
         </div>
 
+        ${(() => {
+          const customFields = normalizeManualCustomFields(apt.manualCustomFields);
+          const customHtml = customFields.map(cf => `
+            <div class="bg-slatebg border border-emerald-500/30 rounded-xl p-3.5 flex items-start justify-between gap-2">
+              <div>
+                <div class="text-emerald-300 font-semibold">${cf.label} <span class="text-[10px] font-normal text-slate-400">· manual</span></div>
+                <div class="text-sm font-bold text-white mt-0.5">${cf.value || '—'}</div>
+              </div>
+              <button
+                type="button"
+                onclick="deleteAirportCustomField('${apt.icao}', '${cf.id}')"
+                class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/35 transition"
+              >
+                Borrar
+              </button>
+            </div>
+          `).join('');
+          return `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5">
             <div class="text-slate-400">Elevación</div>
@@ -1663,6 +1728,7 @@
             <div class="text-slate-400 mb-1">Pistas y Procedimientos</div>
             <div class="text-sm font-medium text-slate-100">${apt.runways || '—'}</div>
           </div>
+          ${customHtml}
           ${apt.opsAlerts ? `
             <div class="sm:col-span-2 bg-slatebg border border-amber-500/25 rounded-xl p-3.5">
               <div class="text-amber-300 font-semibold mb-1">Avisos Operativos Dispatch</div>
@@ -1670,6 +1736,8 @@
             </div>
           ` : ''}
         </div>
+          `;
+        })()}
       `;
     }
 
@@ -1702,6 +1770,8 @@
       const cat = document.getElementById('newAptCat').value.trim();
       const hrs = document.getElementById('newAptHours').value.trim();
       const rwys = document.getElementById('newAptRunways').value.trim();
+      const customLabel = document.getElementById('newAptCustomLabel').value.trim();
+      const customValue = document.getElementById('newAptCustomValue').value.trim();
 
       const patch = {
         [icao]: {
@@ -1713,9 +1783,40 @@
         }
       };
 
-      airportsData = applyDispatchAirportUpdates(airportsData, patch, { keepExistingManualNotes: true });
+      airportsData = applyDispatchAirportUpdates(airportsData, patch, {
+        keepExistingManualNotes: true,
+        keepExistingManualFields: true
+      });
+
+      const targetApt = airportsData[icao];
+      if (!Array.isArray(targetApt.manualLockedFields)) targetApt.manualLockedFields = [];
+      if (elev && !targetApt.manualLockedFields.includes('elevation')) targetApt.manualLockedFields.push('elevation');
+      if (cat && !targetApt.manualLockedFields.includes('category')) targetApt.manualLockedFields.push('category');
+      if (hrs && !targetApt.manualLockedFields.includes('opHours')) targetApt.manualLockedFields.push('opHours');
+      if (rwys && !targetApt.manualLockedFields.includes('runways')) targetApt.manualLockedFields.push('runways');
+
+      if (customLabel || customValue) {
+        if (!Array.isArray(targetApt.manualCustomFields)) targetApt.manualCustomFields = [];
+        targetApt.manualCustomFields.push({
+          id: `cf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          label: customLabel || 'Dato manual',
+          value: customValue,
+          manual: true
+        });
+      }
+
+      document.getElementById('newAptCustomLabel').value = '';
+      document.getElementById('newAptCustomValue').value = '';
       selectedAirportIcao = icao;
       closeAddAirportModal();
+      renderAirports();
+      await persistBothLocalAndFirebase();
+    }
+
+    async function deleteAirportCustomField(icao, fieldId) {
+      const apt = airportsData[icao];
+      if (!apt || !Array.isArray(apt.manualCustomFields)) return;
+      apt.manualCustomFields = apt.manualCustomFields.filter(cf => String(cf.id) !== String(fieldId));
       renderAirports();
       await persistBothLocalAndFirebase();
     }
@@ -2069,6 +2170,13 @@
         if (Array.isArray(data.ddlItems)) current.ddlItems = data.ddlItems;
         if (Array.isArray(data.dispatchNotes)) current.dispatchNotes = data.dispatchNotes;
         if (Array.isArray(data.escapeRoutes)) current.escapeRoutes = data.escapeRoutes;
+        if (data.airports && typeof data.airports === 'object') {
+          airportsData = applyDispatchAirportUpdates(airportsData, data.airports, {
+            keepExistingManualNotes: true,
+            keepExistingManualFields: true
+          });
+          renderAirports();
+        }
         renderFlight();
       } else if (target === 'fleet') {
         const regTarget = data.reg || selectedFleetReg;
