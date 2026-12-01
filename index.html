@@ -24,26 +24,20 @@
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-sky-500/30">
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-sky-500/30">
 
   <!-- Top Bar -->
   <header id="topHeader" class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-4 py-3">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 font-bold text-sm">
-          RTF
-        </div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
-            <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              Offline-First
-            </span>
-            <span id="syncStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-              Local listo
-            </span>
-          </div>
-          <p class="text-xs text-slate-400">EFB · Flight Dispatch, Fleet & Airports · Local + Firebase RTDB</p>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
+          <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            Offline-First
+          </span>
+          <span id="syncStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            Local listo
+          </span>
         </div>
       </div>
 
@@ -76,11 +70,11 @@
     <section id="viewFlight" class="space-y-5">
 
       <!-- Flight Selector + Quick Elevation & Times Bar -->
-      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <div>
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 max-w-full overflow-hidden">
+        <div class="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
+          <div class="w-full sm:w-auto min-w-0 max-w-full">
             <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / OFP Activo</label>
-            <select id="flightSelect" onchange="onFlightSelectChange()" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-sky-500">
+            <select id="flightSelect" onchange="onFlightSelectChange()" class="w-full sm:w-auto max-w-full truncate bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-sky-500">
               <option value="ARE4908">ARE4908 · SBGR → SKBO (29NOV26 · EC-ODP)</option>
             </select>
           </div>
@@ -203,22 +197,25 @@
 
     <!-- ==================== TAB: AEROPUERTOS ==================== -->
     <section id="viewAirports" class="hidden space-y-4">
-      <div id="airportsStickyHeader" class="sticky z-20 bg-panel/95 backdrop-blur border-y border-x border-slate-800 shadow-lg shadow-black/40 rounded-b-2xl rounded-t-none px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-[top] duration-75">
-        <div>
-          <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
-          <p class="text-xs text-slate-400">
-            Los dispatches actualizan los datos operativos; tus notas añadidas a mano nunca se sobrescriben.
-          </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
-            + Añadir Aeropuerto
-          </button>
-          <button onclick="openAIModal('airports')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
-            Actualizar desde Foto (IA)
-          </button>
+      <div id="airportsFixedBar" class="hidden fixed left-0 right-0 z-20 bg-panel/95 backdrop-blur border-b border-slate-800 shadow-lg shadow-black/40 px-4 py-2.5">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
+            <p class="text-xs text-slate-400">
+              Los dispatches actualizan los datos operativos; tus notas añadidas a mano nunca se sobrescriben.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
+              + Añadir Aeropuerto
+            </button>
+            <button onclick="openAIModal('airports')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
+              Actualizar desde Foto (IA)
+            </button>
+          </div>
         </div>
       </div>
+      <div id="airportsFixedSpacer" class="h-16"></div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-4 bg-panel border border-slate-800 rounded-2xl p-3 space-y-1.5" id="airportListContainer"></div>
@@ -981,12 +978,20 @@
       };
     }
 
-    // ==================== NAVIGATION & STICKY OFFSET ====================
+    // ==================== NAVIGATION & FIXED AIRPORTS BAR OFFSET ====================
     function updateStickyOffsets() {
       const topHeader = document.getElementById('topHeader');
-      const stickyBar = document.getElementById('airportsStickyHeader');
-      if (topHeader && stickyBar) {
-        stickyBar.style.top = `${topHeader.offsetHeight}px`;
+      const fixedBar = document.getElementById('airportsFixedBar');
+      const spacer = document.getElementById('airportsFixedSpacer');
+      const viewAirports = document.getElementById('viewAirports');
+      const isAirportsVisible = viewAirports && !viewAirports.classList.contains('hidden');
+
+      if (topHeader && fixedBar) {
+        fixedBar.classList.toggle('hidden', !isAirportsVisible);
+        fixedBar.style.top = `${topHeader.offsetHeight}px`;
+        if (spacer) {
+          spacer.style.height = isAirportsVisible ? `${fixedBar.offsetHeight + 8}px` : '0px';
+        }
       }
     }
 
@@ -1296,17 +1301,21 @@
             <span class="text-[11px] text-slate-400">29-11-2026</span>
           </div>
           <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/80 pr-1">
-            ${ddl.map(item => `
-              <div class="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+            ${ddl.map(item => {
+              const refVal = String(item.reference || item.ref || item.melRef || '').trim();
+              const hasMelRef = Boolean(refVal);
+              return `
+              <div class="py-2 px-2.5 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 ${hasMelRef ? 'bg-rose-500/10 border border-rose-500/45 my-1' : ''}">
                 <div>
-                  <span class="font-mono font-semibold text-sky-300">${item.code}</span>
+                  <span class="font-mono font-semibold ${hasMelRef ? 'text-rose-300' : 'text-sky-300'}">${item.code}</span>
                   <span class="text-[11px] px-1.5 py-0.5 rounded bg-panel border border-slate-700 text-slate-300 ml-1.5">ATA ${item.ata}</span>
                   <span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 ml-1">${item.cat}</span>
-                  <div class="text-slate-200 mt-0.5">${item.desc}</div>
+                  ${hasMelRef ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-600/30 border border-rose-500 text-rose-200 ml-1.5">MEL REF: ${refVal}</span>` : `<span class="text-[11px] px-1.5 py-0.5 rounded bg-panel border border-slate-800 text-slate-500 ml-1.5">Ref: —</span>`}
+                  <div class="${hasMelRef ? 'text-rose-100 font-medium' : 'text-slate-200'} mt-0.5">${item.desc}</div>
                 </div>
-                <span class="text-[11px] font-mono text-slate-400 shrink-0">DUE ${item.due}</span>
+                <span class="text-[11px] font-mono ${hasMelRef ? 'text-rose-300 font-bold' : 'text-slate-400'} shrink-0">DUE ${item.due}</span>
               </div>
-            `).join('')}
+            `}).join('')}
           </div>
         </div>
       `;
