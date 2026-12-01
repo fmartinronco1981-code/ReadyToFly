@@ -176,7 +176,7 @@
     <section id="viewFleet" class="hidden space-y-4">
       <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold text-white">Flota (13 Aeronaves)</h2>
+          <h2 class="text-base font-bold text-white">Flota (14 Aeronaves)</h2>
           <p class="text-xs text-slate-400">
             Pulsa una matrícula para ver su ficha. Semáforo:
             <span class="text-emerald-400 font-semibold">Verde</span> (más de 15 días),
@@ -438,7 +438,7 @@
     // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
-    const STATE_STORAGE_KEY = 'rtf_offline_state_v6';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v9';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
     function makeBaseCertificates(arcDate, insuranceDate, defibDate = '31-12-2026', vestsDate = '31-12-2026') {
@@ -457,18 +457,247 @@
 
     const DEFAULT_FLEET_DATA = [
       { reg: 'EC-MAJ', model: 'A330', statusNote: 'Operativa GOL (GIG-LIS-GIG)', certificates: makeBaseCertificates('14-12-2026', '15-08-2027') },
-      { reg: 'EC-NBN', model: 'A330', statusNote: 'Operativa AVIANCA', certificates: makeBaseCertificates('10-12-2026', '01-07-2027') },
-      { reg: 'EC-NCK', model: 'A330', statusNote: 'Operativa LATAM / ETIHAD', certificates: makeBaseCertificates('20-05-2027', '15-08-2027') },
-      { reg: 'EC-NHM', model: 'A330', statusNote: 'Operativa AIR CARAIBES / SAUDIA / AVIANCA', certificates: makeBaseCertificates('04-12-2026', '15-08-2027') },
-      { reg: 'EC-NOF', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('28-04-2027', '15-08-2027') },
-      { reg: 'EC-NOG', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('12-03-2027', '15-08-2027') },
-      { reg: 'EC-NTX', model: 'A330', statusNote: 'Operativa AVIANCA', certificates: makeBaseCertificates('22-02-2027', '15-08-2027') },
+      {
+        reg: 'EC-NBN',
+        model: 'A330',
+        statusNote: 'Operativa AVIANCA · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '19-03-2028' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '04-05-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'MNPS', value: 'Ilimitado' },
+          { name: 'RVSM', value: 'Ilimitado' },
+          { name: 'ETOPS', value: 'Ilimitado' },
+          { name: 'LVO', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-NCK',
+        model: 'A330',
+        statusNote: 'Operativa LATAM / ETIHAD · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '17-06-2028' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '20-05-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'MNPS', value: 'Ilimitado' },
+          { name: 'RVSM', value: 'Ilimitado' },
+          { name: 'ETOPS', value: 'Ilimitado' },
+          { name: 'LVO', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-NHM',
+        model: 'A330',
+        statusNote: 'Operativa AIR CARAIBES / SAUDIA / AVIANCA · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '06-04-2029' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '23-06-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'MNPS', value: 'Ilimitado' },
+          { name: 'RVSM', value: 'Ilimitado' },
+          { name: 'ETOPS', value: 'Ilimitado' },
+          { name: 'LVO', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-NOF',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '05-05-2028' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '30-09-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'MNPS', value: 'Ilimitado' },
+          { name: 'RVSM', value: 'Ilimitado' },
+          { name: 'ETOPS', value: 'Ilimitado' },
+          { name: 'LVO', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-NOG',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '02-05-2028' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '04-11-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'MNPS', value: 'Ilimitado' },
+          { name: 'RVSM', value: 'Ilimitado' },
+          { name: 'ETOPS', value: 'Ilimitado' },
+          { name: 'LVO', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-NTX',
+        model: 'A330',
+        statusNote: 'Operativa AVIANCA · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '31-10-2026' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '07-02-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'MNPS', value: 'Ilimitado' },
+          { name: 'RVSM', value: 'Ilimitado' },
+          { name: 'ETOPS', value: 'Ilimitado' },
+          { name: 'LVO', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
       { reg: 'EC-NUI', model: 'A330', statusNote: 'Operativa LATAM / LATAM COLOMBIA', certificates: makeBaseCertificates('19-01-2027', '15-08-2027') },
-      { reg: 'EC-NYJ', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('05-04-2027', '15-08-2027') },
-      { reg: 'EC-ODP', model: 'A330-243', statusNote: 'MSN 988 · RR TRENT 772B-60 · 10 DDL NSRI (29NOV26)', certificates: makeBaseCertificates('30-04-2027', '16-06-2027') },
-      { reg: 'EC-ODQ', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('18-03-2027', '16-06-2027') },
-      { reg: 'EC-ODR', model: 'A330', statusNote: 'Operativa TUI / SAUDIA / SURINAM', certificates: makeBaseCertificates('25-11-2026', '16-06-2027') },
-      { reg: 'EC-ORP', model: 'A330', statusNote: 'Flota Wamos Air', certificates: makeBaseCertificates('15-05-2027', '16-06-2027') }
+      {
+        reg: 'EC-NYJ',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '31-01-2028' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '30-01-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-ODP',
+        model: 'A330-243',
+        statusNote: 'MSN 988 · RR TRENT 772B-60 · 10 DDL NSRI (29NOV26) · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '30-04-2032' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '30-04-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-ODQ',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '01-06-2032' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '19-10-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-ODR',
+        model: 'A330',
+        statusNote: 'Operativa TUI / SAUDIA / SURINAM · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '26-06-2032' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '11-07-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-OLG',
+        model: 'A330',
+        statusNote: 'Flota Wamos Air · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula', value: '22-03-2033' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '24-03-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      },
+      {
+        reg: 'EC-ORP',
+        model: 'A330',
+        statusNote: 'Flota Wamos Air · Doc NOV 2026',
+        certificates: [
+          { name: 'Certificado de Matrícula Provisional', value: '23-05-2033' },
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '31-05-2027' },
+          { name: 'Certificado de Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' },
+          { name: 'Desfibrilador', value: '31-12-2026' },
+          { name: 'Chalecos', value: '31-12-2026' }
+        ]
+      }
     ];
 
     const DEFAULT_AIRPORTS_DATA = {
