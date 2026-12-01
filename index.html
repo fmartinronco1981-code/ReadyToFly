@@ -123,9 +123,6 @@
         <div class="lg:col-span-2 bg-panel border border-slate-800 rounded-2xl p-4">
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">2. Pesos y Fuel (kg)</h2>
-            <span class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-md">
-              Prioridad: TOTAL
-            </span>
           </div>
           <div id="secPesosFuel" class="space-y-4"></div>
         </div>
@@ -516,7 +513,7 @@
           destEstWeightTonnes: 168.8, // LAW 168.765 kg -> ~168.8 t
           altAirport: 'SKCL',
           altEstFuelTonnes: 6.5, // ARMG SKCL 0065 -> 6.5 t (6.500 kg)
-          altEstWeightTonnes: 165.3 // Estimado tras tramo alternativo SKCL
+          altEstWeightTonnes: 165.3
         },
         checklistAndPayload: {
           totalSeats: '288 (C20 Y268)',
@@ -569,6 +566,21 @@
     // ==================== HELPERS ====================
     const fmtKg = (n) => `${Number(n || 0).toLocaleString('es-ES')} kg`;
     const fmtT = (t) => `${Number(t || 0).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`;
+
+    function computeMinimumFuelToAlt(fw) {
+      const finalRes = Number(fw.finalReserveFuelKg || 0);
+      const altFuel = Number(fw.alternateFuelKg || 0);
+      const bufferKg = 500;
+      const minFuelToAltKg = finalRes + altFuel + bufferKg;
+      const usableAboveFinalResKg = Math.max(0, minFuelToAltKg - finalRes);
+      const usableMinutes = Math.round(usableAboveFinalResKg / 100);
+      return {
+        minFuelToAltKg,
+        usableAboveFinalResKg,
+        usableMinutes,
+        finalRes
+      };
+    }
 
     function parseExpiryDate(str) {
       if (!str || str.trim().toLowerCase() === 'ilimitado') return null;
@@ -665,8 +677,9 @@
         </div>
       `).join('');
 
-      // 2. Pesos y Fuel (Prioritizing TOTAL)
+      // 2. Pesos y Fuel (Prioritizing TOTAL + Minimum Fuel to Alt)
       const fw = f.fuelAndWeights;
+      const minAlt = computeMinimumFuelToAlt(fw);
       const fuelRows = [
         ['Taxi Fuel', fmtKg(fw.taxiFuelKg)],
         ['Trip Fuel', fmtKg(fw.tripFuelKg)],
@@ -689,7 +702,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs tabular-nums pt-1">
           <div class="bg-sky-500/10 border border-sky-500/40 rounded-xl p-3">
-            <div class="text-sky-300 font-semibold">TOTAL FUEL (Priorizado)</div>
+            <div class="text-sky-300 font-semibold">TOTAL FUEL</div>
             <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.totalFuelKg)}</div>
             <div class="text-[10px] text-slate-400 mt-0.5">Ref. TOF: ${fmtKg(fw.tofReferenceKg)}</div>
           </div>
@@ -704,6 +717,23 @@
           <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
             <div class="text-slate-400">LAW</div>
             <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.lawKg)}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs tabular-nums">
+          <div class="bg-amber-500/10 border border-amber-500/40 rounded-xl p-3">
+            <div class="text-amber-300 font-semibold">MINIMUM FUEL TO ALT</div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(minAlt.minFuelToAltKg)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">
+              Final Res (${fmtKg(fw.finalReserveFuelKg)}) + Altn (${fmtKg(fw.alternateFuelKg)}) + 500 kg
+            </div>
+          </div>
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3 flex flex-col justify-center">
+            <div class="text-slate-400">Tiempo útil sin Final Reserve (100 kg/min)</div>
+            <div class="text-base font-bold text-emerald-300 mt-0.5">~${minAlt.usableMinutes} min</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">
+              Disponible sobre Final Reserve: ${fmtKg(minAlt.usableAboveFinalResKg)}
+            </div>
           </div>
         </div>
       `;
