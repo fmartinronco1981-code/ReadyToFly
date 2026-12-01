@@ -3928,6 +3928,8 @@
 
     function openAIModal(defaultTarget = null) {
       const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      const syncDet = document.getElementById('aiSyncDetails');
+      if (syncDet && !savedKey) syncDet.setAttribute('open', 'true');
       document.getElementById('aiApiKeyInput').value = savedKey;
       updateApiKeyStatusUI(Boolean(savedKey));
       if (defaultTarget) {
@@ -4005,37 +4007,57 @@
       const file = event.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
+      reader.onerror = () => {
+        setAILiveBanner('No se pudo leer el archivo de imagen desde el dispositivo.', 'err');
+        setCameraStatus('Error al leer la imagen. Prueba con "Elegir foto" o formato JPG/PNG.');
+      };
       reader.onload = (ev) => {
+        const rawUrl = String(ev.target?.result || '');
+        if (!rawUrl.startsWith('data:')) {
+          setAILiveBanner('Formato de imagen no válido o vacío.', 'err');
+          setCameraStatus('No se detectó una imagen válida.');
+          return;
+        }
         const img = new Image();
         img.onload = () => {
-          const maxDim = 1400;
-          let width = img.width;
-          let height = img.height;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
+          try {
+            const maxDim = 2048;
+            let width = img.width;
+            let height = img.height;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
             }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
 
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-          applyDataUrlPhoto(compressedDataUrl, 'image/jpeg');
-          setCameraStatus(`Foto lista: ${file.name}`);
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+            applyDataUrlPhoto(compressedDataUrl, 'image/jpeg');
+            setCameraStatus(`Foto lista: ${file.name} (${width}x${height})`);
+          } catch {
+            applyDataUrlPhoto(rawUrl, file.type || 'image/jpeg');
+            setCameraStatus(`Foto cargada: ${file.name}`);
+          }
         };
         img.onerror = () => {
-          const fallbackUrl = String(ev.target?.result || '');
-          applyDataUrlPhoto(fallbackUrl, file.type || 'image/jpeg');
-          setCameraStatus(`Archivo cargado: ${file.name}`);
+          const base64Part = rawUrl.split(',')[1] || '';
+          if (!base64Part) {
+            setAILiveBanner('El navegador no pudo decodificar la imagen (puede requerir JPG/PNG).', 'err');
+            setCameraStatus(`Error decodificando ${file.name}`);
+            return;
+          }
+          applyDataUrlPhoto(rawUrl, file.type || 'image/jpeg');
+          setCameraStatus(`Archivo cargado sin redimensionar: ${file.name}`);
         };
-        img.src = String(ev.target?.result || '');
+        img.src = rawUrl;
       };
       reader.readAsDataURL(file);
     }
@@ -4080,57 +4102,70 @@
       }
     }
 
-    async function callSingleGeminiModel(modelName, apiKey, prompt, mimeType, base64Data, signal) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    async function callSingleGeminiModel(modelName, apiKey, prompt, mimeType, base64Data, parentSignal) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 35000);
+      const onParentAbort = () => controller.abort();
+      if (parentSignal) {
+        if (parentSignal.aborted) controller.abort();
+        else parentSignal.addEventListener('abort', onParentAbort, { once: true });
+      }
+
       const parts = [{ text: prompt }];
       if (base64Data) {
         parts.push({
-          inline_data: {
-            mime_type: mimeType || 'image/jpeg',
+          inlineData: {
+            mimeType: mimeType || 'image/jpeg',
             data: base64Data
           }
         });
       }
 
-      const payloadBody = {
-        contents: [{ parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.1
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const msg = data?.error?.message || `HTTP ${resp.status}`;
+          throw new Error(`${modelName} (${resp.status}): ${msg}`);
         }
-      };
 
-      const resp = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal,
-        body: JSON.stringify(payloadBody)
-      });
-
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        const apiErrMsg = data?.error?.message || `HTTP ${resp.status}`;
-        throw new Error(`[${modelName}] ${apiErrMsg}`);
+        const finishReason = data?.candidates?.[0]?.finishReason || '';
+        const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (!textOut.trim()) {
+          throw new Error(`${modelName}: respuesta vacía${finishReason ? ` (${finishReason})` : ''}`);
+        }
+        return parseJsonLoose(textOut);
+      } catch (err) {
+        if (err?.name === 'TypeError' && !controller.signal.aborted) {
+          throw new Error(`${modelName}: fallo de red o bloqueo al conectar con generativelanguage.googleapis.com`);
+        }
+        throw err;
+      } finally {
+        clearTimeout(timeoutId);
+        if (parentSignal) {
+          parentSignal.removeEventListener('abort', onParentAbort);
+        }
       }
-
-      const rawText = (data?.candidates?.[0]?.content?.parts || [])
-        .map(p => p?.text || '')
-        .join('')
-        .trim();
-
-      if (!rawText) {
-        throw new Error(`[${modelName}] Respuesta vacía`);
-      }
-
-      return parseJsonLoose(rawText);
     }
 
     async function callGeminiVisionWithFallback(apiKey, prompt, mimeType, base64Data, parentSignal) {
       const candidateModels = [
         'gemini-2.5-flash',
-        'gemini-2.5-flash-lite',
         'gemini-2.0-flash',
-        'gemini-2.0-flash-lite'
+        'gemini-2.5-flash-lite'
       ];
       const errors = [];
 
@@ -4138,46 +4173,22 @@
         if (cancelledByUserAI || parentSignal?.aborted) {
           throw new DOMException('Aborted', 'AbortError');
         }
-
-        const modelController = new AbortController();
-        const modelTimeoutId = setTimeout(() => modelController.abort(), 25000);
-        const onParentAbort = () => modelController.abort();
-        if (parentSignal) {
-          if (parentSignal.aborted) {
-            modelController.abort();
-          } else {
-            parentSignal.addEventListener('abort', onParentAbort, { once: true });
-          }
-        }
-
         try {
           setAILiveBanner(`Consultando ${modelName}...`, 'info');
-          updateApiKeyStatusUI(true, `Consultando ${modelName}...`);
-          return await callSingleGeminiModel(
-            modelName,
-            apiKey,
-            prompt,
-            mimeType,
-            base64Data,
-            modelController.signal
-          );
+          return await callSingleGeminiModel(modelName, apiKey, prompt, mimeType, base64Data, parentSignal);
         } catch (err) {
-          if (cancelledByUserAI || parentSignal?.aborted) {
+          if (err?.name === 'AbortError' || cancelledByUserAI) {
             throw err;
           }
-          const msg = modelController.signal.aborted
-            ? `[${modelName}] Tiempo de espera agotado (25 s)`
-            : String(err?.message || err);
-          errors.push(msg);
-        } finally {
-          clearTimeout(modelTimeoutId);
-          if (parentSignal) {
-            parentSignal.removeEventListener('abort', onParentAbort);
+          errors.push(err?.message || String(err));
+          // If API key itself is invalid or leaked/blocked, no point trying other models
+          if (/API_KEY_INVALID|API key not valid/i.test(err?.message || '')) {
+            throw err;
           }
         }
       }
 
-      throw new Error(errors.join(' · ') || 'No se pudo obtener respuesta de Gemini.');
+      throw new Error(errors.join(' | ') || 'No se pudo obtener respuesta de Gemini.');
     }
 
     function buildFlightProposalFromAI(parsed) {
@@ -4191,26 +4202,21 @@
       const srcRoute = parsed.route || parsed.ruta || {};
       const srcNotes = parsed.dispatchNotes || parsed.avisos || [];
 
-      const originVal = String(srcId.origin || srcId.origen || base.id.origin || '').trim().toUpperCase();
-      const destVal = String(srcId.destination || srcId.destino || base.id.destination || '').trim().toUpperCase();
-
-      return normalizeFlightRecord({
+      const merged = normalizeFlightRecord({
         ...base,
         id: {
           ...base.id,
-          planCodeLine: srcId.planCodeLine || srcId.flightCode || parsed.flightKey || base.id.planCodeLine,
-          origin: originVal,
-          originElev: srcId.originElev ?? base.id.originElev,
-          destination: destVal,
-          destElev: srcId.destElev ?? base.id.destElev,
-          mach: srcId.mach ?? base.id.mach,
+          planCodeLine: srcId.planCodeLine || srcId.flightCode || base.id.planCodeLine,
+          origin: srcId.origin || srcId.origen || base.id.origin,
+          originElev: srcId.originElev || base.id.originElev,
+          destination: srcId.destination || srcId.destino || base.id.destination,
+          destElev: srcId.destElev || base.id.destElev,
+          mach: srcId.mach || base.id.mach,
           date: srcId.date || srcId.fecha || base.id.date,
-          registration: String(srcId.registration || srcId.matricula || base.id.registration || '').trim().toUpperCase(),
-          stdAirport: originVal || base.id.stdAirport,
+          registration: srcId.registration || srcId.matricula || base.id.registration,
           stdZulu: srcId.stdZulu || srcId.originZulu || base.id.stdZulu,
           stdLocal: srcId.stdLocal || srcId.originLocal || base.id.stdLocal,
           stdCityUtc: srcId.stdCityUtc || base.id.stdCityUtc,
-          staAirport: destVal || base.id.staAirport,
           staZulu: srcId.staZulu || srcId.destZulu || base.id.staZulu,
           staLocal: srcId.staLocal || srcId.destLocal || base.id.staLocal,
           staCityUtc: srcId.staCityUtc || base.id.staCityUtc
@@ -4224,15 +4230,13 @@
           towLimitKg: srcFw.towLimitKg ?? srcFw.towLimit ?? base.fuelAndWeights.towLimitKg,
           lawKg: srcFw.lawKg ?? srcFw.law ?? base.fuelAndWeights.lawKg,
           lawLimitKg: srcFw.lawLimitKg ?? srcFw.lawLimit ?? base.fuelAndWeights.lawLimitKg,
-          totalFuelKg: srcFw.totalFuelKg ?? srcFw.totalFuel ?? base.fuelAndWeights.totalFuelKg,
-          alternateFuelKg: srcFw.alternateFuelKg ?? srcFw.alternateFuel ?? base.fuelAndWeights.alternateFuelKg,
-          finalReserveFuelKg: srcFw.finalReserveFuelKg ?? srcFw.finalReserveFuel ?? base.fuelAndWeights.finalReserveFuelKg
+          totalFuelKg: srcFw.totalFuelKg ?? srcFw.totalFuel ?? base.fuelAndWeights.totalFuelKg
         },
         arrival: {
           ...base.arrival,
-          destAirport: String(srcArr.destAirport || destVal || base.arrival.destAirport || '').trim().toUpperCase(),
+          destAirport: srcArr.destAirport || srcId.destination || base.arrival.destAirport,
           destEstFuelTonnes: srcArr.destEstFuelTonnes ?? srcArr.destFuelTonnes ?? base.arrival.destEstFuelTonnes,
-          altAirport: String(srcArr.altAirport || base.arrival.altAirport || 'SKCL').trim().toUpperCase(),
+          altAirport: srcArr.altAirport || base.arrival.altAirport,
           altEstFuelTonnes: srcArr.altEstFuelTonnes ?? srcArr.altFuelTonnes ?? base.arrival.altEstFuelTonnes
         },
         navlog: {
@@ -4244,14 +4248,13 @@
         },
         route: {
           ...base.route,
-          departure: srcRoute.departure || originVal || base.route.departure,
-          arrival: srcRoute.arrival || destVal || base.route.arrival,
           waypoints: srcRoute.waypoints || base.route.waypoints,
-          flightLevel: srcRoute.flightLevel || base.route.flightLevel,
-          windComponent: srcRoute.windComponent || base.route.windComponent
+          flightLevel: srcRoute.flightLevel || base.route.flightLevel
         },
         dispatchNotes: Array.isArray(srcNotes) && srcNotes.length ? srcNotes : base.dispatchNotes
       }, activeFlightKey);
+
+      return merged;
     }
 
     function buildFleetProposalFromAI(parsed) {
@@ -4273,12 +4276,8 @@
     }
 
     function buildAirportsProposalFromAI(parsed) {
-      const sourceObj = parsed?.airports && typeof parsed.airports === 'object'
-        ? Object.values(parsed.airports)[0] || parsed
-        : parsed;
-
       const defaultIcao = selectedAirportIcao || 'SKBO';
-      const icao = String(sourceObj?.icao || sourceObj?.airport || parsed?.icao || defaultIcao).trim().toUpperCase();
+      const icao = String(parsed?.icao || parsed?.airport || defaultIcao).trim().toUpperCase();
       const prev = airportsData[icao] || {
         icao,
         elevation: '',
@@ -4290,10 +4289,10 @@
         briefing: createDefaultBriefing(icao)
       };
 
-      const brSrc = sourceObj?.briefing || parsed?.briefing || {};
+      const brSrc = parsed?.briefing || {};
       const rwyAltRaw = Array.isArray(brSrc.runwayAltitudes)
         ? brSrc.runwayAltitudes
-        : (Array.isArray(sourceObj?.runwayAltitudes) ? sourceObj.runwayAltitudes : []);
+        : (Array.isArray(parsed?.runwayAltitudes) ? parsed.runwayAltitudes : []);
 
       const normRwyAlt = rwyAltRaw.map(r => ({
         runway: String(r.runway || r.rwy || '').trim().toUpperCase(),
@@ -4305,26 +4304,24 @@
 
       const asList = (v) => Array.isArray(v) ? v.map(x => String(x || '').trim()).filter(Boolean) : [];
 
-      const manualEntriesSrc = Array.isArray(sourceObj?.briefingNewEntries)
-        ? sourceObj.briefingNewEntries
-        : (Array.isArray(parsed?.briefingNewEntries)
-          ? parsed.briefingNewEntries
-          : (Array.isArray(brSrc.manualEntries) ? brSrc.manualEntries : []));
+      const manualEntriesSrc = Array.isArray(parsed?.briefingNewEntries)
+        ? parsed.briefingNewEntries
+        : (Array.isArray(brSrc.manualEntries) ? brSrc.manualEntries : []);
 
       const mergedBriefing = mergeBriefingObjects(
         prev.briefing || createDefaultBriefing(icao),
         {
-          headerTitle: brSrc.headerTitle || sourceObj?.headerTitle || prev.briefing?.headerTitle || icao,
-          revision: brSrc.revision || sourceObj?.revision || prev.briefing?.revision || '',
+          headerTitle: brSrc.headerTitle || parsed?.headerTitle || prev.briefing?.headerTitle || icao,
+          revision: brSrc.revision || parsed?.revision || prev.briefing?.revision || '',
           operationalInfo: Array.isArray(brSrc.operationalInfo) ? brSrc.operationalInfo : [],
           runwayCharacteristics: Array.isArray(brSrc.runwayCharacteristics) ? brSrc.runwayCharacteristics : [],
           runwayAltitudes: normRwyAlt,
           preferentialRwys: asList(brSrc.preferentialRwys),
-          rwyRestrictions: asList(brSrc.rwyRestrictions || sourceObj?.rwyRestrictions),
-          crewRequirements: asList(brSrc.crewRequirements || sourceObj?.crewRequirements),
-          warnings: asList(brSrc.warnings || sourceObj?.warnings),
+          rwyRestrictions: asList(brSrc.rwyRestrictions || parsed?.rwyRestrictions),
+          crewRequirements: asList(brSrc.crewRequirements || parsed?.crewRequirements),
+          warnings: asList(brSrc.warnings || parsed?.warnings),
           arrivalProcedures: asList(brSrc.arrivalProcedures),
-          missedApproach: asList(brSrc.missedApproach || sourceObj?.missedApproach),
+          missedApproach: asList(brSrc.missedApproach || parsed?.missedApproach),
           manualEntries: manualEntriesSrc
         },
         icao
@@ -4332,10 +4329,10 @@
 
       return {
         icao,
-        elevation: String(sourceObj?.elevation || prev.elevation || '').trim(),
-        category: String(sourceObj?.category || prev.category || '').trim(),
-        opHours: String(sourceObj?.opHours || prev.opHours || '').trim(),
-        runways: String(sourceObj?.runways || prev.runways || '').trim(),
+        elevation: String(parsed?.elevation || prev.elevation || '').trim(),
+        category: String(parsed?.category || prev.category || '').trim(),
+        opHours: String(parsed?.opHours || prev.opHours || '').trim(),
+        runways: String(parsed?.runways || prev.runways || '').trim(),
         manualNotes: Array.isArray(prev.manualNotes) ? prev.manualNotes : [],
         manualCustomFields: normalizeManualCustomFields(prev.manualCustomFields),
         briefing: mergedBriefing
@@ -4567,10 +4564,9 @@
     }
 
     async function runGeminiVisionExtraction() {
-      const apiKey = (document.getElementById('aiApiKeyInput')?.value || localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      const apiKey = localStorage.getItem(API_KEY_STORAGE) || '';
       if (!apiKey) {
-        const detailsEl = document.getElementById('aiSyncDetails');
-        if (detailsEl) detailsEl.setAttribute('open', 'true');
+        document.getElementById('aiSyncDetails').setAttribute('open', 'true');
         setAILiveBanner('Falta la API Key de Google AI Studio. Ábrela arriba y guárdala en local.', 'err');
         updateApiKeyStatusUI(false, 'Falta la API key de Google AI Studio.');
         return;
@@ -4581,15 +4577,6 @@
         return;
       }
 
-      if (activeAIController) {
-        activeAIController.abort();
-        activeAIController = null;
-      }
-      if (activeAITimeoutId) {
-        clearTimeout(activeAITimeoutId);
-        activeAITimeoutId = null;
-      }
-
       const target = document.getElementById('aiTargetSelect').value;
       const extraNote = document.getElementById('aiExtraNote').value.trim();
 
@@ -4597,12 +4584,11 @@
       if (target === 'flight') {
         prompt = `Extrae los datos del plan de vuelo / navlog / loadsheet / OFP en esta imagen y responde EXCLUSIVAMENTE con JSON válido usando esta estructura:
 {
-  "flightKey": "",
-  "id": { "planCodeLine": "", "origin": "", "originElev": "", "destination": "", "destElev": "", "mach": "", "date": "", "registration": "", "stdZulu": "", "stdLocal": "", "stdCityUtc": "", "staZulu": "", "staLocal": "", "staCityUtc": "" },
-  "fuelAndWeights": { "payloadKg": 0, "zfwKg": 0, "zfwLimitKg": 0, "towKg": 0, "towLimitKg": 0, "lawKg": 0, "lawLimitKg": 0, "totalFuelKg": 0, "alternateFuelKg": 0, "finalReserveFuelKg": 0 },
+  "id": { "planCodeLine": "", "origin": "", "destination": "", "mach": "", "date": "", "registration": "", "stdZulu": "", "stdLocal": "", "stdCityUtc": "", "staZulu": "", "staLocal": "", "staCityUtc": "" },
+  "fuelAndWeights": { "payloadKg": 0, "zfwKg": 0, "zfwLimitKg": 0, "towKg": 0, "towLimitKg": 0, "lawKg": 0, "lawLimitKg": 0, "totalFuelKg": 0 },
   "arrival": { "destAirport": "", "destEstFuelTonnes": 0, "altAirport": "", "altEstFuelTonnes": 0 },
   "navlog": { "toc": "", "tocTemp": "", "preTodPoint": "", "turbulencePoints": "" },
-  "route": { "departure": "", "arrival": "", "waypoints": "", "flightLevel": "", "windComponent": "" },
+  "route": { "waypoints": "", "flightLevel": "" },
   "dispatchNotes": []
 }
 Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
@@ -4640,22 +4626,17 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
       const btnCancel = document.getElementById('btnCancelAI');
       cancelledByUserAI = false;
       activeAIController = new AbortController();
-      let timedOut = false;
-
-      if (btnRun) {
-        btnRun.disabled = true;
-        btnRun.textContent = 'Analizando foto...';
-      }
+      btnRun.disabled = true;
+      btnRun.textContent = 'Analizando foto...';
       if (btnCancel) btnCancel.classList.remove('hidden');
       setAILiveBanner('Enviando imagen a Gemini...', 'info');
       updateApiKeyStatusUI(true, 'Consultando Gemini...');
 
       activeAITimeoutId = setTimeout(() => {
-        timedOut = true;
         if (!cancelledByUserAI && activeAIController) {
           activeAIController.abort();
         }
-      }, 65000);
+      }, 75000);
 
       try {
         const parsed = await callGeminiVisionWithFallback(
@@ -4681,13 +4662,9 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
         setAILiveBanner('Lectura completada. Edita si lo necesitas y pulsa "Confirmar y Guardar".', 'ok');
         updateApiKeyStatusUI(true, 'Lectura completada. Revisa y confirma para guardar.');
       } catch (err) {
-        if (cancelledByUserAI) {
+        if (cancelledByUserAI || err?.name === 'AbortError') {
           setAILiveBanner('Análisis cancelado.', 'info');
-          updateApiKeyStatusUI(true, 'Análisis cancelado por el usuario.');
-        } else if (timedOut || err?.name === 'AbortError') {
-          const timeoutMsg = 'Tiempo de espera agotado. Pulsa de nuevo para reintentar.';
-          setAILiveBanner(timeoutMsg, 'err');
-          updateApiKeyStatusUI(true, timeoutMsg);
+          updateApiKeyStatusUI(true, 'Análisis cancelado.');
         } else {
           const errMsg = err?.message || String(err);
           setAILiveBanner(`Error IA: ${errMsg}`, 'err');
@@ -4699,10 +4676,8 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
           activeAITimeoutId = null;
         }
         activeAIController = null;
-        if (btnRun) {
-          btnRun.disabled = false;
-          btnRun.textContent = 'Leer con IA y Rellenar Campos';
-        }
+        btnRun.disabled = false;
+        btnRun.textContent = 'Leer con IA y Rellenar Campos';
         if (btnCancel) btnCancel.classList.add('hidden');
       }
     }
@@ -4757,7 +4732,8 @@ Instrucción extra del usuario: ${extraNote || 'Ninguna'}`;
         switchTab('airports');
       }
 
-      discardAIProposal();
+      pendingAIProposal = null;
+      document.getElementById('aiValidationBox').classList.add('hidden');
       closeAIModal();
       await persistBothLocalAndFirebase();
     }
