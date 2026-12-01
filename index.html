@@ -284,7 +284,7 @@
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Categoría</label>
-          <input id="newAptCat" type="text" placeholder="Ej: B4 (A330-200 / A330-300)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+          <input id="newAptCat" type="text" placeholder="Ej: Bravo 4, Bravo 2, B2" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Horas Operativas</label>
@@ -617,7 +617,7 @@
             opHours: 'H24 (restricciones nocturnas/franjas RWY 14/32 según horario Z)'
           },
           {
-            role: 'Alternativo 1',
+            role: 'ALT 1',
             icao: 'SKCL',
             name: 'Cali / Alfonso Bonilla Aragón',
             category: 'Bravo 2',
@@ -627,19 +627,18 @@
             opHours: 'H24'
           },
           {
-            role: 'En Ruta (ETP/ENRALT)',
+            role: 'ALT en ruta',
             icao: 'SBCY · SBPV · SPQT',
             name: 'Cuiabá · Porto Velho · Iquitos',
             category: 'B2',
             runways: [
-              'Runway 17/35 (SBCY) — A332 PCR 222.881 kg',
+              'Runway 17/35 (SBCY) — PCR 222.881 kg',
               'Runway 01/19 (SBPV) — PCR MTOW',
-              'Runway 06/24 (SPQT) — A332 PCR 224.456 kg'
+              'Runway 06/24 (SPQT) — PCR 224.456 kg'
             ],
             opHours: 'H24 (SBCY Cat 7 1300-2359Z; ver notas OP-405A)'
           }
         ],
-        operationsManualRef: 'OM-A Cap. 8 / OM-B Aeródromos — Categoría y procedimientos de pista aplicables',
         dispatchNotes: [
           'MFOD planificado: 10.000 kg · TAXI out W26-27 SBGR: 800 kg · RWY 10L MTOW 235T.',
           'BOG stand: esperar marshaller y wingwalkers antes de entrar; atención a interferencias GPS / láser.',
@@ -1265,10 +1264,18 @@
       `).join('');
 
       const opsRows = Array.isArray(f.opsEngineerData) ? f.opsEngineerData : [];
-      const omText = f.operationsManualRef || 'OM-A Cap. 8 / OM-B Aeródromos';
       document.getElementById('secOpsEngData').innerHTML = `
         <div class="space-y-3">
           ${opsRows.map(row => {
+            const roleLabel = String(row.role || '')
+              .replace(/^Alternativo\s*1$/i, 'ALT 1')
+              .replace(/^Alternativo\s*2$/i, 'ALT 2')
+              .replace(/^En Ruta.*$/i, 'ALT en ruta');
+            const cleanCat = String(row.category || '')
+              .replace(/\s*\(A330-200\s*\/\s*A330-300\)/gi, '')
+              .replace(/A330-200\s*\/\s*A330-300/gi, '')
+              .replace(/A330-200|A330-300/gi, '')
+              .trim();
             const rwys = Array.isArray(row.runways)
               ? row.runways
               : String(row.runways || '').split('·').map(s => s.trim()).filter(Boolean);
@@ -1276,14 +1283,14 @@
               <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2.5">
                 <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-2">
                   <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${row.role || ''}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${roleLabel}</div>
                     <div class="flex flex-wrap items-baseline gap-2 mt-0.5">
                       <span class="font-mono text-sm font-extrabold text-sky-400">${row.icao || ''}</span>
                       ${row.name ? `<span class="text-sm font-bold text-white">${row.name}</span>` : ''}
                     </div>
                   </div>
                   <span class="shrink-0 rounded-lg border border-sky-500/35 bg-sky-500/15 px-3 py-1 font-mono text-xs font-extrabold text-sky-300">
-                    ${row.category || ''}
+                    ${cleanCat}
                   </span>
                 </div>
 
@@ -1303,11 +1310,6 @@
               </div>
             `;
           }).join('')}
-
-          <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Operations Manual</div>
-            <div class="mt-1 font-mono text-xs text-amber-100">${omText}</div>
-          </div>
         </div>
       `;
 
@@ -1851,7 +1853,7 @@
       if (target === 'fleet') {
         prompt = `Extrae de esta imagen los datos de aeronave o certificados/equipos (matrícula, nombre del certificado o equipo como Desfibrilador/Chalecos, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`;
       } else if (target === 'airports') {
-        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category, opHours, runways, opsAlerts). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}. Nota extra: ${extraNote}`;
+        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category limpia tipo Bravo 2 / Bravo 4 / B2 sin modelo de avión, opHours, runways, opsAlerts). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}. Nota extra: ${extraNote}`;
       } else {
         prompt = `Extrae de esta imagen datos de plan de vuelo/dispatch (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
       }
