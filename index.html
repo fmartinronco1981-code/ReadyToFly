@@ -34,23 +34,29 @@
           RTF
         </div>
         <div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
             <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
               Offline-First
             </span>
+            <span id="syncStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              Local listo
+            </span>
           </div>
-          <p class="text-xs text-slate-400">EFB · Flight Dispatch & Fleet Read-Only</p>
+          <p class="text-xs text-slate-400">EFB · Flight Dispatch & Fleet · Local + Firebase RTDB</p>
         </div>
       </div>
 
       <!-- Navigation Tabs -->
-      <nav class="flex items-center gap-1 bg-slatebg p-1 rounded-xl border border-slate-800">
+      <nav class="flex flex-wrap items-center gap-1.5 bg-slatebg p-1 rounded-xl border border-slate-800">
         <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
           Vuelos
         </button>
         <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
           Flota
+        </button>
+        <button onclick="syncNowWithFirebase()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
+          Sync Firebase
         </button>
         <button id="tabBtnAI" onclick="openAIModal()" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 transition flex items-center gap-1.5">
           <span>IA Foto</span>
@@ -118,7 +124,7 @@
         <div id="secIdentificacion" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm tabular-nums"></div>
       </div>
 
-      <!-- 2. PESOS Y FUEL (IZQUIERDA FUEL + TIME / DERECHA PAYLOAD, ZFW, TOW, LAW + LIMITACIONES) & 5. LLEGADA -->
+      <!-- 2. PESOS Y FUEL & 5. LLEGADA -->
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
         <div class="xl:col-span-9 bg-panel border border-slate-800 rounded-2xl p-4">
           <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">2. Pesos y Fuel (kg)</h2>
@@ -170,8 +176,8 @@
           <h2 class="text-base font-bold text-white">Flota (13 Aeronaves · Solo Lectura)</h2>
           <p class="text-xs text-slate-400">
             Pulsa una matrícula para desplegar su ficha. Semáforo:
-            <span class="text-emerald-400 font-semibold">Verde</span> (&gt;15 días),
-            <span class="text-amber-300 font-semibold">Amarillo</span> (≤15 días),
+            <span class="text-emerald-400 font-semibold">Verde</span> (más de 15 días),
+            <span class="text-amber-300 font-semibold">Amarillo</span> (15 días o menos),
             <span class="text-rose-400 font-semibold">Rojo</span> (caducado). Sin edición ni checks.
           </p>
         </div>
@@ -181,10 +187,7 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <!-- Registration List -->
         <div class="lg:col-span-4 bg-panel border border-slate-800 rounded-2xl p-3 space-y-1.5" id="fleetListContainer"></div>
-
-        <!-- Read-Only Aircraft Detail Card -->
         <div class="lg:col-span-8 bg-panel border border-slate-800 rounded-2xl p-5" id="fleetDetailContainer"></div>
       </div>
     </section>
@@ -202,7 +205,6 @@
         <button onclick="closeAIModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
 
-      <!-- Local API Key Config -->
       <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2">
         <label class="block text-xs font-semibold text-amber-300">Google AI Studio API Key (Local en dispositivo)</label>
         <div class="flex flex-col sm:flex-row gap-2">
@@ -217,7 +219,6 @@
         <p id="apiKeyStatusMsg" class="text-[11px] text-slate-400"></p>
       </div>
 
-      <!-- Target & Photo Upload -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-300 mb-1">Destino de actualización</label>
@@ -251,7 +252,7 @@
       <div id="aiValidationBox" class="hidden bg-slatebg border border-emerald-500/40 rounded-xl p-4 space-y-3">
         <div class="flex items-center justify-between">
           <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">
-            Validación Requerida Antes de Guardar
+            Validación Requerida Antes de Guardar (Local + Firebase)
           </h4>
           <span class="text-[11px] text-slate-400">Revisa los valores propuestos</span>
         </div>
@@ -269,12 +270,13 @@
   </div>
 
   <script>
-    // ==================== REFERENCE DATE (2026-11-30) ====================
+    // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v1';
+    const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
-    // ==================== READ-ONLY FLEET DATA (13 AIRCRAFT) ====================
-    const FLEET_DATA = [
+    const DEFAULT_FLEET_DATA = [
       {
         reg: 'EC-MAJ',
         model: 'A330',
@@ -461,8 +463,7 @@
       }
     ];
 
-    // ==================== FLIGHT DISPATCH DATA (ARE4908) ====================
-    const FLIGHTS_DATA = {
+    const DEFAULT_FLIGHTS_DATA = {
       ARE4908: {
         id: {
           planNumber: '8130',
@@ -494,7 +495,7 @@
           ],
           alternateFuelKg: 3515,
           finalReserveFuelKg: 2132,
-          totalFuelKg: 40895, // Prioritized over TOF 40094
+          totalFuelKg: 40895,
           totalTime: '0724',
           tofReferenceKg: 40094,
           payloadKg: 35159,
@@ -521,10 +522,10 @@
         },
         arrival: {
           destAirport: 'SKBO',
-          destEstFuelTonnes: 10.0, // ARMG 0100 -> 10.0 t (10.000 kg)
-          destEstWeightTonnes: 168.8, // LAW 168.765 kg -> ~168.8 t
+          destEstFuelTonnes: 10.0,
+          destEstWeightTonnes: 168.8,
           altAirport: 'SKCL',
-          altEstFuelTonnes: 6.5, // ARMG SKCL 0065 -> 6.5 t (6.500 kg)
+          altEstFuelTonnes: 6.5,
           altEstWeightTonnes: 165.3
         },
         checklistAndPayload: {
@@ -571,9 +572,148 @@
 
     let activeFlightKey = 'ARE4908';
     let selectedFleetReg = 'EC-ODP';
+    let flightsData = JSON.parse(JSON.stringify(DEFAULT_FLIGHTS_DATA));
+    let fleetData = JSON.parse(JSON.stringify(DEFAULT_FLEET_DATA));
+    let updatedAt = 0;
+
     let currentPhotoBase64 = null;
     let currentPhotoMime = null;
     let pendingAIProposal = null;
+
+    // ==================== LOCAL + FIREBASE PERSISTENCE ====================
+    function loadLocalState() {
+      try {
+        const raw = localStorage.getItem(STATE_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed.flights && Object.keys(parsed.flights).length) flightsData = parsed.flights;
+        if (Array.isArray(parsed.fleet) && parsed.fleet.length) fleetData = parsed.fleet;
+        if (parsed.activeFlightKey && flightsData[parsed.activeFlightKey]) activeFlightKey = parsed.activeFlightKey;
+        if (parsed.selectedFleetReg) selectedFleetReg = parsed.selectedFleetReg;
+        updatedAt = Number(parsed.updatedAt || 0);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function saveLocalState() {
+      updatedAt = Date.now();
+      const payload = {
+        activeFlightKey,
+        selectedFleetReg,
+        updatedAt,
+        flights: flightsData,
+        fleet: fleetData
+      };
+      try {
+        localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(payload));
+      } catch {}
+      return payload;
+    }
+
+    function setSyncBadge(text, mode = 'neutral') {
+      const el = document.getElementById('syncStatusBadge');
+      if (!el) return;
+      const styles = {
+        neutral: 'bg-slate-800 text-slate-300 border-slate-700',
+        ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        warn: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        err: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+      };
+      el.className = `text-[11px] px-2 py-0.5 rounded-full border ${styles[mode] || styles.neutral}`;
+      el.textContent = text;
+    }
+
+    function updateConnectivityUI() {
+      const online = navigator.onLine;
+      const badge = document.getElementById('offlineBadge');
+      if (online) {
+        badge.textContent = 'Online · Offline-First';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      } else {
+        badge.textContent = 'Sin conexión · Local';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      }
+    }
+
+    async function pushStateToFirebase() {
+      if (!navigator.onLine) {
+        setSyncBadge('Guardado local (sin red)', 'warn');
+        return false;
+      }
+      setSyncBadge('Subiendo a Firebase...', 'neutral');
+      try {
+        const payload = {
+          activeFlightKey,
+          selectedFleetReg,
+          updatedAt,
+          flights: flightsData,
+          fleet: fleetData
+        };
+        const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        setSyncBadge('Sincronizado con Firebase', 'ok');
+        return true;
+      } catch {
+        setSyncBadge('Solo local (revisar red/reglas)', 'warn');
+        return false;
+      }
+    }
+
+    async function pullStateFromFirebase(applyIfNewer = true) {
+      if (!navigator.onLine) {
+        setSyncBadge('Modo sin conexión · Local', 'warn');
+        return false;
+      }
+      setSyncBadge('Consultando Firebase...', 'neutral');
+      try {
+        const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const remote = await resp.json();
+        if (!remote) {
+          await pushStateToFirebase();
+          return true;
+        }
+        const remoteTs = Number(remote.updatedAt || 0);
+        if (applyIfNewer && remoteTs > updatedAt) {
+          if (remote.flights && Object.keys(remote.flights).length) flightsData = remote.flights;
+          if (Array.isArray(remote.fleet) && remote.fleet.length) fleetData = remote.fleet;
+          if (remote.activeFlightKey && flightsData[remote.activeFlightKey]) activeFlightKey = remote.activeFlightKey;
+          if (remote.selectedFleetReg) selectedFleetReg = remote.selectedFleetReg;
+          updatedAt = remoteTs;
+          localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify({
+            activeFlightKey,
+            selectedFleetReg,
+            updatedAt,
+            flights: flightsData,
+            fleet: fleetData
+          }));
+          renderFlight();
+          renderFleet();
+        }
+        setSyncBadge('Firebase al día', 'ok');
+        return true;
+      } catch {
+        setSyncBadge('Local activo (sin acceso nube)', 'warn');
+        return false;
+      }
+    }
+
+    async function syncNowWithFirebase() {
+      saveLocalState();
+      await pullStateFromFirebase(true);
+      await pushStateToFirebase();
+    }
+
+    async function persistBothLocalAndFirebase() {
+      saveLocalState();
+      await pushStateToFirebase();
+    }
 
     // ==================== HELPERS ====================
     const fmtKg = (n) => `${Number(n || 0).toLocaleString('es-ES')} kg`;
@@ -664,14 +804,13 @@
 
     // ==================== RENDER FLIGHT DISPLAY ====================
     function renderFlight() {
-      const f = FLIGHTS_DATA[activeFlightKey];
+      const f = flightsData[activeFlightKey];
       if (!f) return;
 
       document.getElementById('hdrOriginElev').textContent = `${f.id.origin} · ${f.id.originElev}`;
       document.getElementById('hdrDestElev').textContent = `${f.id.destination} · ${f.id.destElev}`;
       document.getElementById('hdrAcftReg').textContent = f.id.registration;
 
-      // 1. Identificación (incluye STD/STA en Z y hora local de origen y destino)
       const idItems = [
         ['Nº / Nombre Plan', `${f.id.planNumber} · ${f.id.planName}`],
         ['Origen / Destino', `${f.id.origin} (${f.id.originElev}) → ${f.id.destination} (${f.id.destElev})`],
@@ -686,12 +825,10 @@
         </div>
       `).join('');
 
-      // 2. Pesos y Fuel (Izquierda: Fuel + Time + Minimum Fuel to Alt | Derecha: Payload, ZFW, TOW, LAW + Limitaciones)
       const fw = f.fuelAndWeights;
       const minAlt = computeMinimumFuelToAlt(fw);
 
       document.getElementById('secPesosFuel').innerHTML = `
-        <!-- Columna Izquierda: Fuel + Time -->
         <div class="lg:col-span-7 bg-slatebg border border-slate-800/90 rounded-xl p-3.5 space-y-2.5 tabular-nums">
           <div class="grid grid-cols-12 text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1.5 border-b border-slate-800">
             <div class="col-span-6">Partida Fuel</div>
@@ -733,7 +870,6 @@
           </div>
         </div>
 
-        <!-- Columna Derecha: Payload, ZFW, TOW, LAW y Limitaciones -->
         <div class="lg:col-span-5 bg-slatebg border border-slate-800/90 rounded-xl p-3.5 space-y-2.5 tabular-nums text-xs">
           <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-1.5 border-b border-slate-800">
             Pesos y Limitaciones (kg)
@@ -771,7 +907,6 @@
         </div>
       `;
 
-      // 5. Llegada (Tonnes)
       const arr = f.arrival;
       document.getElementById('secLlegada').innerHTML = `
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3 tabular-nums">
@@ -809,7 +944,6 @@
         </div>
       `;
 
-      // 3. Ruta
       const r = f.route;
       document.getElementById('secRuta').innerHTML = `
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
@@ -836,7 +970,6 @@
         </div>
       `;
 
-      // 4. Navlog (TOC y punto previo a TOD sin coordenadas)
       const nl = f.navlog;
       document.getElementById('secNavlog').innerHTML = `
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
@@ -857,7 +990,6 @@
         </div>
       `;
 
-      // 6. Checklist y Payload
       const cp = f.checklistAndPayload;
       const cpItems = [
         ['Asientos Totales', cp.totalSeats],
@@ -874,7 +1006,6 @@
         </div>
       `).join('');
 
-      // 7. Flight Ops Engineer Data
       document.getElementById('secOpsEngData').innerHTML = `
         <table class="w-full text-left border-collapse text-xs">
           <thead>
@@ -910,7 +1041,7 @@
       const txt = document.getElementById('rawOfpInput').value || '';
       if (!txt.trim()) return;
 
-      const current = JSON.parse(JSON.stringify(FLIGHTS_DATA[activeFlightKey]));
+      const current = JSON.parse(JSON.stringify(flightsData[activeFlightKey]));
       const totalMatch = txt.match(/\bTOTAL\b\s*(\d{4,6})/i) || txt.match(/(\d{4,6})\s*\n\s*TOTAL/i);
       const zfwMatch = txt.match(/\bZFW\b\s*(\d{5,6})/i);
       const towMatch = txt.match(/\bTOW\b\s*(\d{5,6})/i);
@@ -931,7 +1062,7 @@
       const listEl = document.getElementById('fleetListContainer');
       const detailEl = document.getElementById('fleetDetailContainer');
 
-      listEl.innerHTML = FLEET_DATA.map(ac => {
+      listEl.innerHTML = fleetData.map(ac => {
         const active = ac.reg === selectedFleetReg;
         const worstSeverity = getWorstSeverityForAircraft(ac);
         return `
@@ -954,7 +1085,7 @@
         `;
       }).join('');
 
-      const ac = FLEET_DATA.find(item => item.reg === selectedFleetReg) || FLEET_DATA[0];
+      const ac = fleetData.find(item => item.reg === selectedFleetReg) || fleetData[0];
       detailEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-4">
           <div>
@@ -1008,6 +1139,7 @@
 
     function selectFleetAircraft(reg) {
       selectedFleetReg = reg;
+      saveLocalState();
       renderFleet();
     }
 
@@ -1132,12 +1264,12 @@
       document.getElementById('aiValidationBox').classList.add('hidden');
     }
 
-    function confirmAndApplyAIProposal() {
+    async function confirmAndApplyAIProposal() {
       if (!pendingAIProposal) return;
       const { target, data } = pendingAIProposal;
 
       if (target === 'flight') {
-        const current = FLIGHTS_DATA[activeFlightKey];
+        const current = flightsData[activeFlightKey];
         if (data.fuelAndWeights) Object.assign(current.fuelAndWeights, data.fuelAndWeights);
         if (data.id) Object.assign(current.id, data.id);
         if (data.route) Object.assign(current.route, data.route);
@@ -1147,7 +1279,7 @@
         renderFlight();
       } else if (target === 'fleet') {
         const regTarget = data.reg || selectedFleetReg;
-        const ac = FLEET_DATA.find(item => item.reg === regTarget);
+        const ac = fleetData.find(item => item.reg === regTarget);
         if (ac && Array.isArray(data.certificates)) {
           for (const upd of data.certificates) {
             const existing = ac.certificates.find(c => c.name.toLowerCase() === String(upd.name || '').toLowerCase());
@@ -1162,14 +1294,33 @@
 
       discardAIProposal();
       closeAIModal();
+      await persistBothLocalAndFirebase();
     }
 
     // ==================== INIT ====================
-    (function init() {
+    (async function init() {
       const hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE));
       updateApiKeyStatusUI(hasKey);
+      updateConnectivityUI();
+
+      const loadedLocal = loadLocalState();
+      if (!loadedLocal) {
+        saveLocalState();
+      }
+
       renderFlight();
       renderFleet();
+
+      window.addEventListener('online', async () => {
+        updateConnectivityUI();
+        await syncNowWithFirebase();
+      });
+      window.addEventListener('offline', () => {
+        updateConnectivityUI();
+        setSyncBadge('Sin conexión · Local', 'warn');
+      });
+
+      await pullStateFromFirebase(true);
     })();
   </script>
 </body>
