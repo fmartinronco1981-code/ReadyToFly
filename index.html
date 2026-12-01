@@ -145,6 +145,12 @@
         <div id="secChecklistPayload" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-sm tabular-nums"></div>
       </div>
 
+      <!-- 7. FLIGHT OPS ENGINEER DATA -->
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">7. Flight Ops Engineer Data</h2>
+        <div id="secOpsEngineerData" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+      </div>
+
       <!-- 8. AVISOS OPERATIVOS, ESCAPE ROUTES & DDL / HIL -->
       <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-4">
         <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">8. Avisos Dispatch, Escape Routes & DDL / HIL Abiertos</h2>
@@ -1663,6 +1669,27 @@ function ensureFleetHasBaseEquipment(list) {
         </div>
       `).join('');
 
+      const opsRows = Array.isArray(f.opsEngineerData) ? f.opsEngineerData : [];
+      document.getElementById('secOpsEngineerData').innerHTML = opsRows.length
+        ? opsRows.map(row => `
+            <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">${row.role || 'Aeródromo'}</span>
+                <span class="font-mono font-bold text-white">${row.icao || '—'}</span>
+              </div>
+              <div class="text-xs font-semibold text-slate-100">${row.name || ''}</div>
+              <div class="text-xs text-slate-300"><span class="text-slate-400">Categoría:</span> ${row.category || '—'}</div>
+              <div class="text-xs text-slate-300"><span class="text-slate-400">Horas operativas:</span> ${row.opHours || '—'}</div>
+              <div class="text-xs text-slate-200 pt-1 border-t border-slate-800/80">
+                <div class="text-[11px] text-slate-400 mb-0.5">Pistas</div>
+                ${Array.isArray(row.runways)
+                  ? `<ul class="list-disc pl-4 space-y-0.5">${row.runways.map(rwy => `<li>${rwy}</li>`).join('')}</ul>`
+                  : `<div>${row.runways || '—'}</div>`}
+              </div>
+            </div>
+          `).join('')
+        : '<div class="md:col-span-2 bg-slatebg border border-slate-800 rounded-xl p-3.5 text-xs text-slate-400">Sin datos de Flight Ops Engineer Data cargados.</div>';
+
       const notes = Array.isArray(f.dispatchNotes) ? f.dispatchNotes : [];
       const escapes = Array.isArray(f.escapeRoutes) ? f.escapeRoutes : [];
       const ddl = Array.isArray(f.ddlItems) ? f.ddlItems : [];
@@ -2597,20 +2624,68 @@ Incluye todos los certificados, fechas o equipos visibles (como Desfibrilador, C
 {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}
 No inventes datos que no estén en la imagen. ${extraNote ? 'Nota: ' + extraNote : ''}`;
       } else {
-        prompt = `Eres un extractor estricto de datos de despacho y plan de vuelo (OFP / Navlog / Checklist / DDL).
-Analiza la imagen y devuelve ÚNICAMENTE un objeto JSON válido (sin markdown ni texto extra) colocando cada dato EXACTAMENTE donde corresponde:
-- "id": {"origin": "ICAO", "originElev": "ej. 2.461 ft", "destination": "ICAO", "destElev": "ej. 8.358 ft", "mach": "MAC / Mach", "date": "fecha vuelo", "stdZulu": "hora salida Z", "stdLocal": "hora salida local", "staZulu": "hora llegada Z", "staLocal": "hora llegada local"}
-- "fuelAndWeights": {"payloadKg": número, "zfwKg": número, "zfwLimitKg": número, "towKg": número, "towLimitKg": número, "lawKg": número, "lawLimitKg": número}
-- "arrival": {"destAirport": "ICAO destino", "destEstFuelTonnes": número en toneladas de combustible estimado al llegar a destino, "destEstWeightTonnes": número en toneladas, "altAirport": "ICAO alternativo", "altEstFuelTonnes": número en toneladas de combustible estimado al alternativo, "altEstWeightTonnes": número en toneladas}
-- "navlog": {"toc": "Top of climb (TOC)", "tocTemp": "Temperatura en el TOC", "preTodPoint": "Nombre exacto del waypoint/punto inmediatamente anterior al Top of Descent (TOD)", "turbulencePoints": "Solo puntos con turbulencia de intensidad/nivel 5 o mayor (>= 5), indicando valor y punto; si no hay ninguno >= 5, indica 'Ninguno >= 5'"}
-- "checklistAndPayload": {"totalSeats": "asientos totales", "performanceFactor": "Performance factor (OFP / FMS / PF)", "windRequest": "Wind request / wind recall / uplink de viento", "paxPlanned": "Pasajeros planeados (sin confundir con asientos totales)", "payloadExpectedKg": número payload expected, "payloadPlannedKg": número payload planned}
-- "route": {"departure": "", "arrival": "", "waypoints": "", "flightLevel": "", "windComponent": ""}
-- "ddlItems": [], "dispatchNotes": [], "escapeRoutes": []
+        prompt = `Eres un extractor estricto de datos de despacho y plan de vuelo (OFP / Navlog / Checklist / DDL / Ops Engineer Data).
+Analiza el documento/imagen y devuelve ÚNICAMENTE un objeto JSON válido (sin markdown ni texto extra), colocando cada dato EXACTAMENTE donde corresponde y sin incluir ni extraer nada de "Operations Manual":
+{
+  "id": {
+    "origin": "ICAO origen",
+    "originElev": "elevación origen",
+    "destination": "ICAO destino",
+    "destElev": "elevación destino",
+    "mach": "MAC / Mach",
+    "date": "fecha del vuelo",
+    "stdZulu": "hora origen en zulú (Z)",
+    "stdLocal": "hora origen local",
+    "staZulu": "hora destino en zulú (Z)",
+    "staLocal": "hora destino local"
+  },
+  "fuelAndWeights": {
+    "payloadKg": null,
+    "zfwKg": null,
+    "zfwLimitKg": null,
+    "towKg": null,
+    "towLimitKg": null,
+    "lawKg": null,
+    "lawLimitKg": null
+  },
+  "arrival": {
+    "destAirport": "ICAO destino",
+    "destEstFuelTonnes": null,
+    "altAirport": "ICAO alternativo",
+    "altEstFuelTonnes": null
+  },
+  "navlog": {
+    "toc": "Top of climb (TOC)",
+    "tocTemp": "Temperatura en el top of climb (TOC)",
+    "preTodPoint": "Nombre exacto del punto anterior al top of descent (TOD)",
+    "turbulencePoints": "Solo puntos con turbulencia de nivel/intensidad >= 5, indicando valor y punto (o null si no hay ninguno >= 5)"
+  },
+  "checklistAndPayload": {
+    "totalSeats": "asientos totales",
+    "performanceFactor": "performance factor",
+    "windRequest": "wind request",
+    "paxPlanned": "pasajeros planeados",
+    "payloadExpectedKg": null,
+    "payloadPlannedKg": null
+  },
+  "opsEngineerData": [
+    {
+      "role": "Origen / Destino / Alternativo / En ruta",
+      "icao": "ICAO",
+      "name": "Nombre aeródromo",
+      "category": "Categoría",
+      "runways": ["Pistas"],
+      "opHours": "Horas operativas"
+    }
+  ]
+}
 
-Reglas obligatorias:
-1) Extrae SOLO información visible y legible en la imagen; NO inventes ni copies valores de otro vuelo si no aparecen.
-2) Si un campo no aparece o no se lee con claridad, omítelo o pon null.
-3) En turbulencia, filtra estrictamente nivel/intensidad >= 5 (valor y punto). ${extraNote ? 'Nota adicional: ' + extraNote : ''}`;
+Reglas estrictas:
+1) Extrae SOLO información visible y legible en el plan de vuelo; NO inventes ni rellenes con datos de otro vuelo. Si un dato no aparece, pon null o "".
+2) En llegada y alternativo, pon el estimado de combustible que queda en toneladas (destEstFuelTonnes y altEstFuelTonnes).
+3) En turbulencia, incluye ÚNICAMENTE puntos con nivel o intensidad >= 5 indicando valor y punto.
+4) En el bloque 7 (opsEngineerData), incluye origen, destino, alternativo y en ruta con categoría, pistas y horas operativas, y EXCLUYE completamente cualquier referencia o franja de Operations Manual. ${extraNote ? 'Nota adicional: ' + extraNote : ''}
+`;
       }
 
       const controller = new AbortController();
@@ -2703,6 +2778,8 @@ Reglas obligatorias:
         if (data.navlog) Object.assign(current.navlog, data.navlog);
         if (data.arrival) Object.assign(current.arrival, data.arrival);
         if (data.checklistAndPayload) Object.assign(current.checklistAndPayload, data.checklistAndPayload);
+        if (Array.isArray(data.opsEngineerData)) current.opsEngineerData = data.opsEngineerData;
+        current.operationsManualRef = '';
         if (Array.isArray(data.ddlItems)) current.ddlItems = data.ddlItems;
         if (Array.isArray(data.dispatchNotes)) current.dispatchNotes = data.dispatchNotes;
         if (Array.isArray(data.escapeRoutes)) current.escapeRoutes = data.escapeRoutes;
