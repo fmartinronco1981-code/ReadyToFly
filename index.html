@@ -2612,6 +2612,233 @@ Incluye solo los campos y valores que aparezcan claramente en la imagen. ${extra
           const s = String(rawName || '').trim().toLowerCase()
             .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           if (!s) return '';
+          if (s.includes('arc') || (s.includes('aeronavegabilidad') && (s.includes('revision') || s.includes('review')))) {
+            return 'Revisión de Aeronavegabilidad (ARC)';
+          }
+          if (s === 'certificado de aeronavegabilidad' || ((s.includes('aeronavegabilidad') || s.includes('airworthiness')) && !s.includes('review') && !s.includes('arc'))) {
+            return 'Certificado de Aeronavegabilidad';
+          }
+          if (s.includes('matricula') || s.includes('registration')) {
+            return 'Certificado de Matrícula';
+          }
+          if (s.includes('seguro') || s.includes('insurance')) {
+            return 'Seguro Aeronave';
+          }
+          if (s.includes('ruido') || s.includes('noise')) {
+            return 'Niveles de Ruido';
+          }
+          if (s.includes('radio') || s.includes('estacion')) {
+            return 'Licencia Estación Aeronave / Radio';
+          }
+          if (s.includes('aoc') || s.includes('camo') || s.includes('lista de matricula')) {
+            return 'AOC / Lista de Matrícula / CAMO';
+          }
+          if (s.includes('desfibrilador') || s.includes('defib') || s.includes('dea')) {
+            return 'Desfibrilador';
+          }
+          if (s.includes('chaleco') || s.includes('vest') || s.includes('life jacket')) {
+            return 'Chalecos';
+          }
+          return String(rawName || '').trim();
+        };
+
+        const normalizeCertValue = (rawVal) => {
+          const v = String(rawVal || '').trim();
+          if (!v) return '';
+          if (/^ilimitad[oa]?(\s*\/\s*unlimited)?$/i.test(v) || /^unlimited$/i.test(v)) return 'Ilimitado';
+          const mSlash = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/);
+          if (mSlash) {
+            return `${mSlash[1].padStart(2, '0')}-${mSlash[2].padStart(2, '0')}-${mSlash[3]}`;
+          }
+          const mIso = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+          if (mIso) {
+            return `${mIso[3].padStart(2, '0')}-${mIso[2].padStart(2, '0')}-${mIso[1]}`;
+          }
+          return v;
+        };
+
+        const rawReg = String(data.reg || '').trim().toUpperCase();
+        const ac = fleetData.find(item => item.reg.toUpperCase() === rawReg)
+          || fleetData.find(item => item.reg.toUpperCase() === String(selectedFleetReg || '').toUpperCase())
+          || fleetData[0];
+
+        if (ac && Array.isArray(data.certificates)) {
+          // Construir lista limpia deduplicada por clave canónica
+          const orderedKeys = [];
+          const certByKey = new Map();
+
+          const getCertKey = (rawName) => {
+            const norm = normalizeCertName(rawName).trim().toLowerCase();
+            return norm || String(rawName || '').trim().toLowerCase();
+          };
+
+          // 1. Cargar certificados existentes de la aeronave conservando orden y sobrescribiendo duplicados previos
+          for (const c of ac.certificates) {
+            if (!c || !c.name) continue;
+            const key = getCertKey(c.name);
+            const displayName = normalizeCertName(c.name) || String(c.name).trim();
+            const val = normalizeCertValue(c.value) || String(c.value || '').trim();
+            if (!certByKey.has(key)) {
+              orderedKeys.push(key);
+              certByKey.set(key, { name: displayName, value: val });
+            } else {
+              const prev = certByKey.get(key);
+              certByKey.set(key, {
+                name: displayName || prev.name,
+                value: val || prev.value
+              });
+            }
+          }
+
+          // 2. Aplicar actualizaciones propuestas por la IA sobrescribiendo sin añadir duplicados
+          for (const upd of data.certificates) {
+            if (!upd || !upd.name) continue;
+            const key = getCertKey(upd.name);
+            const displayName = normalizeCertName(upd.name) || String(upd.name).trim();
+            const normalizedVal = normalizeCertValue(upd.value);
+            if (!normalizedVal) continue;
+
+            if (certByKey.has(key)) {
+              const prev = certByKey.get(key);
+              certByKey.set(key, {
+                name: prev.name || displayName,
+                value: normalizedVal
+              });
+            } else {
+              orderedKeys.push(key);
+              certByKey.set(key, {
+                name: displayName,
+                value: normalizedVal
+              });
+            }
+          }
+
+          const dedupedCertificates = ensureFleetHasBaseEquipment([{
+            ...ac,
+            certificates: orderedKeys.map(k => certByKey.get(k))
+          }])[0].certificates;
+
+          fleetData = fleetData.map(item =>
+            item.reg.toUpperCase() === ac.reg.toUpperCase()
+              ? { ...ac, certificates: dedupedCertificates }
+              : item
+          );
+          selectedFleetReg = ac.reg;
+          updatedAt = Date.now();
+          try {
+            localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(buildFullSnapshot()));
+          } catch {}
+          renderFleet();
+        }
+      } else if (target === 'airports') {
+        prompt = `Eres un extractor de datos de aeropuertos. Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
+{"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}
+No inventes datos que no estén en la imagen. ${extraNote ? 'Nota: ' + extraNote : ''}`;
+      } else {
+        prompt = `Eres un extractor de datos de despacho y plan de vuelo (OFP / Navlog / Checklist / DDL). Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con los campos detectados entre estas claves:
+{"id": {}, "fuelAndWeights": {}, "route": {}, "navlog": {}, "arrival": {}, "checklistAndPayload": {}, "ddlItems": [], "dispatchNotes": [], "escapeRoutes": []}
+Incluye solo los campos y valores que aparezcan claramente en la imagen. ${extraNote ? 'Nota: ' + extraNote : ''}`;
+      }
+
+      const controller = new AbortController();
+      activeAIController = controller;
+      let timedOut = false;
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, 40000);
+      activeAITimeoutId = timeoutId;
+
+      const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+      const errors = [];
+
+      try {
+        let resolvedPayload = null;
+
+        for (const modelName of modelsToTry) {
+          if (cancelledByUserAI || controller.signal.aborted) break;
+          updateApiKeyStatusUI(true, `Consultando ${modelName}...`);
+          try {
+            resolvedPayload = await callSingleGeminiModel(
+              modelName,
+              apiKey,
+              prompt,
+              currentPhotoMime,
+              currentPhotoBase64,
+              controller.signal
+            );
+            updateApiKeyStatusUI(true, `Lectura correcta con ${modelName}. Revisa y confirma.`);
+            break;
+          } catch (err) {
+            const msg = String(err?.message || err);
+            errors.push(msg);
+            if (cancelledByUserAI || timedOut || err?.name === 'AbortError') break;
+          }
+        }
+
+        if (cancelledByUserAI) return;
+
+        if (resolvedPayload && !resolvedPayload.error) {
+          pendingAIProposal = { target, data: resolvedPayload };
+          showAIValidationBox(resolvedPayload);
+        } else {
+          const finalMsg = timedOut
+            ? 'Tiempo de espera agotado (40s). Prueba con una foto más recortada o ligera.'
+            : (errors.join(' | ') || 'No se pudo extraer información de la imagen.');
+          updateApiKeyStatusUI(true, finalMsg);
+        }
+      } finally {
+        if (activeAITimeoutId === timeoutId) {
+          clearTimeout(timeoutId);
+          activeAITimeoutId = null;
+        }
+        if (activeAIController === controller) {
+          activeAIController = null;
+        }
+        btn.disabled = false;
+        btn.textContent = 'Analizar Foto con AI Studio';
+        if (btnCancel) btnCancel.classList.add('hidden');
+      }
+    }
+
+    function showAIValidationBox(payload) {
+      document.getElementById('aiProposalPreview').textContent = JSON.stringify(payload, null, 2);
+      document.getElementById('aiValidationBox').classList.remove('hidden');
+    }
+
+    function discardAIProposal() {
+      pendingAIProposal = null;
+      document.getElementById('aiValidationBox').classList.add('hidden');
+    }
+
+    async function confirmAndApplyAIProposal() {
+      if (!pendingAIProposal) return;
+      const { target, data } = pendingAIProposal;
+
+      if (target === 'flight') {
+        const current = flightsData[activeFlightKey];
+        if (data.fuelAndWeights) Object.assign(current.fuelAndWeights, data.fuelAndWeights);
+        if (data.id) Object.assign(current.id, data.id);
+        if (data.route) Object.assign(current.route, data.route);
+        if (data.navlog) Object.assign(current.navlog, data.navlog);
+        if (data.arrival) Object.assign(current.arrival, data.arrival);
+        if (data.checklistAndPayload) Object.assign(current.checklistAndPayload, data.checklistAndPayload);
+        if (Array.isArray(data.ddlItems)) current.ddlItems = data.ddlItems;
+        if (Array.isArray(data.dispatchNotes)) current.dispatchNotes = data.dispatchNotes;
+        if (Array.isArray(data.escapeRoutes)) current.escapeRoutes = data.escapeRoutes;
+        if (data.airports && typeof data.airports === 'object') {
+          airportsData = applyDispatchAirportUpdates(airportsData, data.airports, {
+            keepExistingManualNotes: true,
+            keepExistingManualFields: true
+          });
+          renderAirports();
+        }
+        renderFlight();
+      } else if (target === 'fleet') {
+        const normalizeCertName = (rawName) => {
+          const s = String(rawName || '').trim().toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (!s) return '';
           if (s.includes('arc') || s.includes('aeronavegabilidad') && (s.includes('revision') || s.includes('review'))) {
             return 'Revisión de Aeronavegabilidad (ARC)';
           }
