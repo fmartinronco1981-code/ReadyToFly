@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly</title>
+  <title>Ready to Fly — EFB Dispatch, Fleet & Airports</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -24,90 +24,80 @@
     .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col selection:bg-sky-500/30 overflow-x-hidden">
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30">
 
   <!-- Top Bar -->
-  <header id="topHeader" class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-3 sm:px-4 py-2.5">
-    <div class="max-w-7xl mx-auto flex flex-col gap-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
-          <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-            Online
-          </span>
-          <span id="syncStatusBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-            Firebase OK
-          </span>
+  <header id="topHeader" class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 font-bold text-sm">
+          RTF
         </div>
-
-        <!-- Navigation Tabs -->
-        <nav id="mainNavTabs" class="flex flex-wrap items-center gap-1 bg-slatebg p-1 rounded-xl border border-slate-800 max-w-full">
-          <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-sky-600 text-white transition">
-            Vuelos
-          </button>
-          <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition">
-            Flota
-          </button>
-          <button id="tabBtnAirports" onclick="switchTab('airports')" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition">
-            Aeropuertos
-          </button>
-          <button onclick="syncNowWithFirebase()" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
-            Sync Firebase
-          </button>
-          <button id="tabBtnAI" onclick="openAIModal()" class="px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 transition flex items-center gap-1.5">
-            <span>IA Foto</span>
-            <span id="apiKeyDot" class="w-2 h-2 rounded-full bg-slate-500" title="Estado API Key local"></span>
-          </button>
-        </nav>
-      </div>
-
-      <!-- Sub-toolbar integrada en la misma franja superior para Aeropuertos -->
-      <div id="airportsSubToolbar" class="hidden pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-        <span class="text-xs font-semibold text-slate-300">Aeropuertos · Datos operativos y notas manuales</span>
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openAddAirportModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
-            + Añadir Aeropuerto
-          </button>
-          <button onclick="openAIModal('airports')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
-            Actualizar desde Foto (IA)
-          </button>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
+            <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Offline-First
+            </span>
+            <span id="syncStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              Local listo
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">EFB · Flight Dispatch, Fleet & Airports · Local + Firebase RTDB</p>
         </div>
       </div>
+
+      <!-- Navigation Tabs -->
+      <nav id="mainNavTabs" class="flex flex-wrap items-center gap-1.5 bg-slatebg p-1 rounded-xl border border-slate-800">
+        <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
+          Vuelos
+        </button>
+        <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
+          Flota
+        </button>
+        <button id="tabBtnAirports" onclick="switchTab('airports')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
+          Aeropuertos
+        </button>
+        <button onclick="syncNowWithFirebase()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
+          Sync Firebase
+        </button>
+        <button id="tabBtnAI" onclick="openAIModal()" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 transition flex items-center gap-1.5">
+          <span>IA Foto</span>
+          <span id="apiKeyDot" class="w-2 h-2 rounded-full bg-slate-500" title="Estado API Key local"></span>
+        </button>
+      </nav>
     </div>
   </header>
 
   <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full min-w-0 mx-auto p-3 sm:p-4 space-y-5">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 space-y-5">
 
     <!-- ==================== TAB: VUELOS ==================== -->
-    <section id="viewFlight" class="space-y-5 min-w-0">
+    <section id="viewFlight" class="space-y-5">
 
       <!-- Flight Selector + Quick Elevation & Times Bar -->
-      <div class="bg-panel border border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 min-w-0">
-        <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 min-w-0 w-full xl:w-auto">
-          <div class="min-w-0 w-full sm:w-auto">
-            <label for="flightSelect" class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / OFP Activo</label>
-            <select id="flightSelect" onchange="onFlightSelectChange()" class="w-full max-w-full min-w-0 truncate bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-sky-500">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / OFP Activo</label>
+            <select id="flightSelect" onchange="onFlightSelectChange()" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-sky-500">
               <option value="ARE4908">ARE4908 · SBGR → SKBO (29NOV26 · EC-ODP)</option>
             </select>
           </div>
-          <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 min-w-0">
-            <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800 min-w-0">
-              <div class="text-[11px] text-slate-400">Origen Elevación</div>
-              <div id="hdrOriginElev" class="text-xs sm:text-sm font-bold text-sky-300 tabular-nums truncate">SBGR · 2.461 ft</div>
-            </div>
-            <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800 min-w-0">
-              <div class="text-[11px] text-slate-400">Destino Elevación</div>
-              <div id="hdrDestElev" class="text-xs sm:text-sm font-bold text-emerald-300 tabular-nums truncate">SKBO · 8.358 ft</div>
-            </div>
-            <div id="hdrAcftAlert" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl bg-slatebg border border-slate-800 text-xs text-slate-300 flex items-center justify-between sm:block">
-              <span class="text-slate-400 sm:text-slate-300">Aeronave:</span>
-              <span id="hdrAcftReg" class="font-bold text-white sm:ml-1">EC-ODP</span>
-            </div>
+          <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800">
+            <div class="text-[11px] text-slate-400">Origen Elevación</div>
+            <div id="hdrOriginElev" class="text-sm font-bold text-sky-300 tabular-nums">SBGR · 2.461 ft</div>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800">
+            <div class="text-[11px] text-slate-400">Destino Elevación</div>
+            <div id="hdrDestElev" class="text-sm font-bold text-emerald-300 tabular-nums">SKBO · 8.358 ft</div>
+          </div>
+          <div id="hdrAcftAlert" class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800 text-xs text-slate-300">
+            Aeronave: <span id="hdrAcftReg" class="font-bold text-white">EC-ODP</span> · DDL NSRI: <span id="hdrDdlCount" class="font-bold text-amber-300">10</span>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
           <button onclick="toggleParserBox()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
             Pegar / Parsear Texto PDF
           </button>
@@ -120,7 +110,7 @@
       <!-- Optional Raw Dispatch Text Parser Box -->
       <div id="parserBox" class="hidden bg-panel border border-sky-500/30 rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-sky-300">Extractor de Texto de Dispatch (OFP / Navlog / Checklist / Ops Data)</h2>
+          <h2 class="text-sm font-bold text-sky-300">Extractor de Texto de Dispatch (OFP / Navlog / Checklist / DDL / Ops Data)</h2>
           <button onclick="toggleParserBox()" class="text-xs text-slate-400 hover:text-white">Cerrar</button>
         </div>
         <textarea id="rawOfpInput" rows="6" placeholder="Pega aquí el texto extraído del PDF del dispatch..." class="w-full bg-slatebg border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500"></textarea>
@@ -150,7 +140,7 @@
             <div id="secLlegada" class="space-y-3"></div>
           </div>
           <p class="text-[11px] text-slate-400 mt-4 pt-3 border-t border-slate-800/80">
-            Combustible estimado a llegada leído desde <span class="text-slate-200 font-semibold">ARMG</span> (convertido a toneladas).
+            Referencia OFP: <span class="text-slate-200 font-semibold">TOF 40.094 kg</span> · <span class="text-slate-200 font-semibold">TOTAL 40.895 kg</span> (incluye taxi 800 kg) · <span class="text-slate-200 font-semibold">LAW 168.765 kg</span>.
           </p>
         </div>
       </div>
@@ -180,6 +170,12 @@
         <div id="secOpsEngData" class="overflow-x-auto"></div>
       </div>
 
+      <!-- 8. AVISOS OPERATIVOS, ESCAPE ROUTES & DDL / HIL -->
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">8. Avisos Dispatch, Escape Routes & DDL / HIL Abiertos</h2>
+        <div id="secDispatchNotesAndDdl" class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs"></div>
+      </div>
+
     </section>
 
     <!-- ==================== TAB: FLOTA ==================== -->
@@ -207,12 +203,20 @@
 
     <!-- ==================== TAB: AEROPUERTOS ==================== -->
     <section id="viewAirports" class="hidden space-y-4">
-      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+      <div id="airportsStickyHeader" class="sticky z-20 bg-panel/95 backdrop-blur border-y border-x border-slate-800 shadow-lg shadow-black/40 rounded-b-2xl rounded-t-none px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-[top] duration-75">
         <div>
           <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
           <p class="text-xs text-slate-400">
             Los dispatches actualizan los datos operativos; tus notas añadidas a mano nunca se sobrescriben.
           </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
+            + Añadir Aeropuerto
+          </button>
+          <button onclick="openAIModal('airports')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
+            Actualizar desde Foto (IA)
+          </button>
         </div>
       </div>
 
@@ -426,7 +430,7 @@
     // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
-    const STATE_STORAGE_KEY = 'rtf_offline_state_v5';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v6';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
     function makeBaseCertificates(arcDate, insuranceDate, defibDate = '31-12-2026', vestsDate = '31-12-2026') {
@@ -453,7 +457,7 @@
       { reg: 'EC-NTX', model: 'A330', statusNote: 'Operativa AVIANCA', certificates: makeBaseCertificates('22-02-2027', '15-08-2027') },
       { reg: 'EC-NUI', model: 'A330', statusNote: 'Operativa LATAM / LATAM COLOMBIA', certificates: makeBaseCertificates('19-01-2027', '15-08-2027') },
       { reg: 'EC-NYJ', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('05-04-2027', '15-08-2027') },
-      { reg: 'EC-ODP', model: 'A330-243', statusNote: 'MSN 988 · RR TRENT 772B-60', certificates: makeBaseCertificates('30-04-2027', '16-06-2027') },
+      { reg: 'EC-ODP', model: 'A330-243', statusNote: 'MSN 988 · RR TRENT 772B-60 · 10 DDL NSRI (29NOV26)', certificates: makeBaseCertificates('30-04-2027', '16-06-2027') },
       { reg: 'EC-ODQ', model: 'A330', statusNote: 'Operativa SAUDIA UMRAH', certificates: makeBaseCertificates('18-03-2027', '16-06-2027') },
       { reg: 'EC-ODR', model: 'A330', statusNote: 'Operativa TUI / SAUDIA / SURINAM', certificates: makeBaseCertificates('25-11-2026', '16-06-2027') },
       { reg: 'EC-ORP', model: 'A330', statusNote: 'Flota Wamos Air', certificates: makeBaseCertificates('15-05-2027', '16-06-2027') }
@@ -466,14 +470,16 @@
         category: 'B2 (A330-200 / A330-300)',
         opHours: 'H24',
         runways: 'RWY 10R/28L (LVO RWY 10R, ILS CAT I RWY 28L, PCR MTOW) · RWY 10L/28R (LVO RWY 10L, ILS CAT I RWY 28R, PCR MTOW)',
+        opsAlerts: 'Aves en cercanía, cometas/globos no tripulados hasta 1.500 ft AGL · Taxi out W26-27: 800 kg · RWY 10L MTOW 235T (160°/12 kt, 22°C, QNH 1020, WET RA).',
         manualNotes: []
       },
       SKBO: {
         icao: 'SKBO',
         elevation: '8.358 ft',
         category: 'B4 (A330-200 / A330-300)',
-        opHours: 'H24 (restricciones nocturnas/franjas RWY 14/32 según horario Z)',
+        opHours: 'H24 (0500-0959Z arr RWY 14L/14R, dep RWY 32R/32L; 1000-1159Z RWY 14L/14R; 0301-0459Z arr RWY 14R)',
         runways: 'RWY 14R/32L (LVO RWY 14R, RNAV/RNP RWY 32L, PCR MTOW) · RWY 14L/32R (LVO RWY 14L, RNAV/RNP RWY 32R, PCR MTOW)',
+        opsAlerts: 'Elevación > 4.500 ft, offset > 3° final, aves migratorias (ago-nov), riesgo interferencia GPS / láser, visibilidad torre reducida parkings 82-87 y 101-107 · Marshaller + wingwalkers obligatorios en entrada a stand.',
         manualNotes: []
       },
       SKCL: {
@@ -482,6 +488,7 @@
         category: 'B2 (A330-200 / A330-300)',
         opHours: 'H24',
         runways: 'RWY 02/20 (ILS CAT I RWY 02, RNAV/RNP RWY 20, PCN MTOW)',
+        opsAlerts: 'Terreno montañoso / MSA alta, aves y parapentes en cercanía.',
         manualNotes: []
       },
       SBCY: {
@@ -490,6 +497,7 @@
         category: 'B1 (A330-200 / A330-300)',
         opHours: 'H24 (Cat 7 1300-2359Z; ver notas OP-405A)',
         runways: 'RWY 17/35 (A332 PCR 222.881 kg)',
+        opsAlerts: 'Offset > 3° final, aves, Twy E prohibida con tráfico código 3/4 en T/O o LDG, coordinación previa en operaciones no regulares.',
         manualNotes: []
       },
       SBPV: {
@@ -498,6 +506,7 @@
         category: 'B1 (A330-200 / A330-300)',
         opHours: 'H24',
         runways: 'RWY 01/19 (PCR MTOW)',
+        opsAlerts: 'No confundir RWY con Av. Lauro Sodré (a 984 ft de Thr 01) · Tráfico de entrenamiento y ultraligeros.',
         manualNotes: []
       },
       SPQT: {
@@ -506,6 +515,7 @@
         category: 'B1 (A330-200 / A330-300)',
         opHours: 'H24',
         runways: 'RWY 06/24 (A332 PCR 224.456 kg)',
+        opsAlerts: 'Contaminación por goma en RWY 06, aves, visibilidad torre limitada en sectores NW/S/SW y tramos de pista · NOTAM A0892/26 PCR 840.',
         manualNotes: []
       }
     };
@@ -514,7 +524,7 @@
       ARE4908: {
         id: {
           planCodeLine: '8130-ARE4908',
-          legCodeLine: 'GRU - BOG',
+          legCodeLine: 'SBGR - SKBO · GRUBOG01 · EET 05:17',
           origin: 'SBGR',
           originElev: '2.461 ft',
           destination: 'SKBO',
@@ -552,7 +562,7 @@
           zfwLimitKg: 168000,
           towKg: 198859,
           towLimitKg: 238000,
-          towLimitNote: '238.000 kg struct / 235.000 kg RWY 10L',
+          towLimitNote: '238.000 kg struct / 235.000 kg RWY 10L (TOF OFP 40.094 kg · MFOD 10.000 kg)',
           lawKg: 168765,
           lawLimitKg: 182000
         },
@@ -561,13 +571,13 @@
           arrival: 'SKBO (RWY 14B · STAR EGEP5E)',
           waypoints: 'AMVUL · GERTU · UL201 · ARPAR · UL201 · ANLUK · DCT · EGEPI',
           flightLevel: 'FL360 / ARPAR FL380',
-          windComponent: 'AV WIND COMP P000 (W/C ALTN SKCL: M001)'
+          windComponent: 'AV WIND COMP P000 · AV ISA P10 · W/C ALTN SKCL: M001'
         },
         navlog: {
-          toc: 'FL360',
-          turbulencePoints: 'Revisar reportes WX/PIREP y niveles en ruta UL201 / ANLUK / EGEP5E (sin turbulencia severa tabulada en columnas del navlog)',
+          toc: 'FL360 (00.24 · DTGO 2277)',
+          turbulencePoints: 'Sin puntos con turbulencia severa reportada en navlog; vigilar convección/viento en ruta UL201 y aproximación a SKBO/EGEP5E',
           tocTemp: 'M039 (-39°C)',
-          preTodPoint: 'ANLUK · FL380'
+          preTodPoint: 'ANLUK · FL380 (04.23 · TOD en 05.02)'
         },
         arrival: {
           destAirport: 'SKBO',
@@ -615,6 +625,27 @@
             runways: 'SBCY RWY 17/35 (A332 PCR 222.881 kg) · SBPV RWY 01/19 (PCR MTOW) · SPQT RWY 06/24 (A332 PCR 224.456 kg)',
             opHours: 'H24 (SBCY Cat 7 1300-2359Z; ver notas OP-405A)'
           }
+        ],
+        dispatchNotes: [
+          'MFOD planificado: 10.000 kg · TAXI out W26-27 SBGR: 800 kg · RWY 10L MTOW 235T.',
+          'BOG stand: esperar marshaller y wingwalkers antes de entrar; atención a interferencias GPS / láser.',
+          'PIC DVAZQUEZ · FO FMARTIN · DSP FRANK FELIZ · OCC PLM +34 670 063 701.'
+        ],
+        escapeRoutes: [
+          'A SPQT (antes de VUXEN): descender a FL180 y virar atrás por ruta hasta 20 NM de EGEPI; a 20 NM descender a FL100 hasta 100 NM de EGEPI y virar derecha directo a IQT.',
+          'A SKBO (después de VUXEN): descender a FL180 y continuar por ruta planificada hasta destino.'
+        ],
+        ddlItems: [
+          { code: '186852 / 001497-002', ata: '25', cat: 'NSRI', due: '10-02-2027', desc: 'Asiento 3D: mando entretenimiento no funciona.' },
+          { code: '187442 / 001534-001', ata: '25', cat: 'NSRI', due: '02-03-2027', desc: 'Fwd galley device assy disengaging (1F04A/B y 1F02A/B).' },
+          { code: '187649 / 001544-003', ata: '11', cat: 'NSRI', due: '07-03-2027', desc: 'Decal prohibited RH eng outboard ausente.' },
+          { code: '187650 / 001544-004', ata: '11', cat: 'NSRI', due: '07-03-2027', desc: 'Decal prohibited RH eng inboard ausente.' },
+          { code: '187653 / 001544-007', ata: '11', cat: 'NSRI', due: '07-03-2027', desc: 'Marca nivel aceite en fan cowl outboard ausente.' },
+          { code: '188016 / 001568-001', ata: '44', cat: 'NSRI', due: '18-03-2027', desc: 'Mando 2K no funciona.' },
+          { code: '188204 / 001578-001', ata: '25', cat: 'NSRI', due: '24-03-2027', desc: 'Galley 4 fwd: 1 tornillo ausente y 1 flojo en rejilla ventilación.' },
+          { code: '188240 / 001580-001', ata: '25', cat: 'NSRI', due: '25-03-2027', desc: 'Asiento 10K: pegatina indicación mascarilla oxígeno PSU ausente.' },
+          { code: '188370 / 001585-002', ata: '25', cat: 'NSRI', due: '27-03-2027', desc: 'Aft galley: luz air chiller izquierda inoperativa.' },
+          { code: '188371 / 001585-001', ata: '25', cat: 'NSRI', due: '27-03-2027', desc: 'Aft galley: luz air chiller derecha inoperativa.' }
         ]
       }
     };
@@ -673,6 +704,7 @@
           category: '',
           opHours: '',
           runways: '',
+          opsAlerts: '',
           manualNotes: []
         };
 
@@ -694,6 +726,9 @@
           runways: Object.prototype.hasOwnProperty.call(info, 'runways') && info.runways !== undefined
             ? info.runways
             : prev.runways,
+          opsAlerts: Object.prototype.hasOwnProperty.call(info, 'opsAlerts') && info.opsAlerts !== undefined
+            ? info.opsAlerts
+            : (prev.opsAlerts || ''),
           manualNotes: preservedManualNotes
         };
       }
@@ -765,36 +800,37 @@
       return snapshot;
     }
 
-    function setFirebaseOkIndicator(isOk) {
+    function setSyncBadge(text, mode = 'neutral') {
       const el = document.getElementById('syncStatusBadge');
       if (!el) return;
-      if (isOk) {
-        el.textContent = 'Firebase OK';
-        el.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
-        el.classList.remove('hidden');
-      } else {
-        el.classList.add('hidden');
-      }
+      const styles = {
+        neutral: 'bg-slate-800 text-slate-300 border-slate-700',
+        ok: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        warn: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        err: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+      };
+      el.className = `text-[11px] px-2 py-0.5 rounded-full border ${styles[mode] || styles.neutral}`;
+      el.textContent = text;
     }
 
     function updateConnectivityUI() {
       const online = navigator.onLine;
       const badge = document.getElementById('offlineBadge');
       if (online) {
-        badge.textContent = 'Online';
+        badge.textContent = 'Online · Offline-First';
         badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
       } else {
-        badge.textContent = 'Offline';
+        badge.textContent = 'Sin conexión · Local';
         badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
-        setFirebaseOkIndicator(false);
       }
     }
 
     async function pushStateToFirebase() {
       if (!navigator.onLine) {
-        setFirebaseOkIndicator(false);
+        setSyncBadge('Guardado local (sin red)', 'warn');
         return false;
       }
+      setSyncBadge('Subiendo a Firebase...', 'neutral');
       try {
         const snapshot = buildFullSnapshot();
         const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`, {
@@ -803,25 +839,27 @@
           body: JSON.stringify(snapshot)
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        setFirebaseOkIndicator(true);
+        setSyncBadge('Sincronizado con Firebase', 'ok');
         return true;
       } catch {
-        setFirebaseOkIndicator(false);
+        setSyncBadge('Solo local (revisar red/reglas)', 'warn');
         return false;
       }
     }
 
     async function pullStateFromFirebase(applyIfNewer = true) {
       if (!navigator.onLine) {
-        setFirebaseOkIndicator(false);
+        setSyncBadge('Modo sin conexión · Local', 'warn');
         return false;
       }
+      setSyncBadge('Consultando Firebase...', 'neutral');
       try {
         const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const remote = await resp.json();
         if (!remote) {
-          return await pushStateToFirebase();
+          await pushStateToFirebase();
+          return true;
         }
         const remoteTs = Number(remote.updatedAt || 0);
         if (applyIfNewer && remoteTs > updatedAt) {
@@ -842,19 +880,18 @@
           renderFleet();
           renderAirports();
         }
-        setFirebaseOkIndicator(true);
+        setSyncBadge('Firebase al día', 'ok');
         return true;
       } catch {
-        setFirebaseOkIndicator(false);
+        setSyncBadge('Local activo (sin acceso nube)', 'warn');
         return false;
       }
     }
 
     async function syncNowWithFirebase() {
       saveLocalState();
-      const pulled = await pullStateFromFirebase(true);
-      const pushed = await pushStateToFirebase();
-      setFirebaseOkIndicator(Boolean(pulled || pushed));
+      await pullStateFromFirebase(true);
+      await pushStateToFirebase();
     }
 
     async function persistBothLocalAndFirebase() {
@@ -944,53 +981,43 @@
       };
     }
 
-    // ==================== NAVIGATION ====================
+    // ==================== NAVIGATION & STICKY OFFSET ====================
+    function updateStickyOffsets() {
+      const topHeader = document.getElementById('topHeader');
+      const stickyBar = document.getElementById('airportsStickyHeader');
+      if (topHeader && stickyBar) {
+        stickyBar.style.top = `${topHeader.offsetHeight}px`;
+      }
+    }
+
     function switchTab(tab) {
       document.getElementById('viewFlight').classList.toggle('hidden', tab !== 'flight');
       document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
       document.getElementById('viewAirports').classList.toggle('hidden', tab !== 'airports');
-      document.getElementById('airportsSubToolbar').classList.toggle('hidden', tab !== 'airports');
 
-      const activeCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-sky-600 text-white transition';
-      const inactiveCls = 'px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white transition';
+      const activeCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition';
+      const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
 
       document.getElementById('tabBtnFlight').className = tab === 'flight' ? activeCls : inactiveCls;
       document.getElementById('tabBtnFleet').className = tab === 'fleet' ? activeCls : inactiveCls;
       document.getElementById('tabBtnAirports').className = tab === 'airports' ? activeCls : inactiveCls;
 
+      updateStickyOffsets();
       if (tab === 'fleet') renderFleet();
       if (tab === 'airports') renderAirports();
     }
 
-    function onFlightSelectChange() {
-      const sel = document.getElementById('flightSelect');
-      if (sel && flightsData[sel.value]) {
-        activeFlightKey = sel.value;
-        saveLocalState();
-        renderFlight();
-      }
-    }
-
     // ==================== RENDER FLIGHT DISPLAY ====================
     function renderFlight() {
-      const selectEl = document.getElementById('flightSelect');
-      const keys = Object.keys(flightsData);
-      if (keys.length && selectEl) {
-        if (!flightsData[activeFlightKey]) activeFlightKey = keys[0];
-        selectEl.innerHTML = keys.map(k => {
-          const item = flightsData[k];
-          const label = `${k} · ${item.id?.origin || ''} → ${item.id?.destination || ''} (${item.id?.date || ''} · ${item.id?.registration || ''})`;
-          return `<option value="${k}" ${k === activeFlightKey ? 'selected' : ''}>${label}</option>`;
-        }).join('');
-      }
-
       const f = flightsData[activeFlightKey];
       if (!f) return;
 
       const id = f.id;
+      const ddlCount = Array.isArray(f.ddlItems) ? f.ddlItems.length : 0;
       document.getElementById('hdrOriginElev').textContent = `${id.origin} · ${id.originElev}`;
       document.getElementById('hdrDestElev').textContent = `${id.destination} · ${id.destElev}`;
       document.getElementById('hdrAcftReg').textContent = id.registration;
+      document.getElementById('hdrDdlCount').textContent = String(ddlCount);
 
       document.getElementById('secIdentificacion').innerHTML = `
         <div class="bg-slatebg border border-slate-800/90 rounded-xl p-3 flex flex-col justify-center">
@@ -1125,7 +1152,7 @@
           </div>
           <div class="mt-2 grid grid-cols-2 gap-2">
             <div>
-              <div class="text-[11px] text-slate-400">Fuel Est. (ARMG)</div>
+              <div class="text-[11px] text-slate-400">Fuel Est.</div>
               <div class="text-base font-bold text-emerald-300">${fmtT(arr.destEstFuelTonnes)}</div>
             </div>
             <div>
@@ -1142,7 +1169,7 @@
           </div>
           <div class="mt-2 grid grid-cols-2 gap-2">
             <div>
-              <div class="text-[11px] text-slate-400">Fuel Est. (ARMG)</div>
+              <div class="text-[11px] text-slate-400">Fuel Est.</div>
               <div class="text-base font-bold text-sky-300">${fmtT(arr.altEstFuelTonnes)}</div>
             </div>
             <div>
@@ -1239,6 +1266,50 @@
           </tbody>
         </table>
       `;
+
+      const notes = Array.isArray(f.dispatchNotes) ? f.dispatchNotes : [];
+      const escapes = Array.isArray(f.escapeRoutes) ? f.escapeRoutes : [];
+      const ddl = Array.isArray(f.ddlItems) ? f.ddlItems : [];
+
+      document.getElementById('secDispatchNotesAndDdl').innerHTML = `
+        <div class="lg:col-span-5 space-y-3">
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="font-bold text-sky-300 uppercase tracking-wider text-[11px]">Avisos del Despacho</div>
+            <ul class="space-y-1.5 text-slate-200 list-disc pl-4">
+              ${notes.map(n => `<li>${n}</li>`).join('')}
+            </ul>
+          </div>
+
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="font-bold text-emerald-300 uppercase tracking-wider text-[11px]">Escape Routes · GRUBOG01</div>
+            <ul class="space-y-1.5 text-slate-200 list-disc pl-4">
+              ${escapes.map(e => `<li>${e}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-amber-300 uppercase tracking-wider text-[11px]">
+              DDL / HIL Abiertos (${id.registration} · ${ddl.length} ítems)
+            </div>
+            <span class="text-[11px] text-slate-400">29-11-2026</span>
+          </div>
+          <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/80 pr-1">
+            ${ddl.map(item => `
+              <div class="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div>
+                  <span class="font-mono font-semibold text-sky-300">${item.code}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-panel border border-slate-700 text-slate-300 ml-1.5">ATA ${item.ata}</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 ml-1">${item.cat}</span>
+                  <div class="text-slate-200 mt-0.5">${item.desc}</div>
+                </div>
+                <span class="text-[11px] font-mono text-slate-400 shrink-0">DUE ${item.due}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
     }
 
     // ==================== RAW OFP TEXT PARSER ====================
@@ -1251,16 +1322,21 @@
       if (!txt.trim()) return;
 
       const current = JSON.parse(JSON.stringify(flightsData[activeFlightKey]));
-      const totalMatch = txt.match(/ TOTAL \s*(\d{4,6})/i) || txt.match(/(\d{4,6})\s*
-\s*TOTAL/i);
-      const zfwMatch = txt.match(/ ZFW \s*(\d{5,6})/i);
-      const towMatch = txt.match(/ TOW \s*(\d{5,6})/i);
-      const lawMatch = txt.match(/ LAW \s*(\d{5,6})/i);
+      const totalMatch = txt.match(/\bTOTAL\b\s*(\d{4,6})/i) || txt.match(/(\d{4,6})\s+TOTAL\b/i);
+      const tofMatch = txt.match(/\bTOF\b\s*0*(\d{4,6})/i);
+      const zfwMatch = txt.match(/\bZFW\b\s*0*(\d{5,6})/i);
+      const towMatch = txt.match(/\bTOW\b\s*0*(\d{5,6})/i);
+      const lawMatch = txt.match(/\bLAW\b\s*0*(\d{5,6})/i);
+      const pldMatch = txt.match(/\bPLD\b\s*0*(\d{4,6})/i);
+      const regMatch = txt.match(/\b(EC-[A-Z]{3})\b/i);
 
       if (totalMatch) current.fuelAndWeights.totalFuelKg = Number(totalMatch[1]);
+      if (tofMatch) current.fuelAndWeights.tofReferenceKg = Number(tofMatch[1]);
+      if (pldMatch) current.fuelAndWeights.payloadKg = Number(pldMatch[1]);
       if (zfwMatch) current.fuelAndWeights.zfwKg = Number(zfwMatch[1]);
       if (towMatch) current.fuelAndWeights.towKg = Number(towMatch[1]);
       if (lawMatch) current.fuelAndWeights.lawKg = Number(lawMatch[1]);
+      if (regMatch) current.id.registration = regMatch[1].toUpperCase();
 
       pendingAIProposal = { target: 'flight', data: current };
       openAIModal('flight');
@@ -1445,6 +1521,7 @@
 
     // ==================== RENDER AIRPORTS + PROTECTED MANUAL NOTES ====================
     function renderAirports() {
+      updateStickyOffsets();
       const listEl = document.getElementById('airportListContainer');
       const detailEl = document.getElementById('airportDetailContainer');
       const codes = Object.keys(airportsData).sort();
@@ -1523,6 +1600,12 @@
             <div class="text-slate-400 mb-1">Pistas y Procedimientos</div>
             <div class="text-sm font-medium text-slate-100">${apt.runways || '—'}</div>
           </div>
+          ${apt.opsAlerts ? `
+            <div class="sm:col-span-2 bg-slatebg border border-amber-500/25 rounded-xl p-3.5">
+              <div class="text-amber-300 font-semibold mb-1">Avisos Operativos Dispatch</div>
+              <div class="text-xs text-slate-200">${apt.opsAlerts}</div>
+            </div>
+          ` : ''}
         </div>
       `;
     }
@@ -1720,9 +1803,9 @@
       if (target === 'fleet') {
         prompt = `Extrae de esta imagen los datos de aeronave o certificados/equipos (matrícula, nombre del certificado o equipo como Desfibrilador/Chalecos, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`;
       } else if (target === 'airports') {
-        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category, opHours, runways). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": ""}}}. Nota extra: ${extraNote}`;
+        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category, opHours, runways, opsAlerts). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}. Nota extra: ${extraNote}`;
       } else {
-        prompt = `Extrae de esta imagen datos de plan de vuelo/dispatch (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog sin coordenadas en TOC/pre-TOD, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
+        prompt = `Extrae de esta imagen datos de plan de vuelo/dispatch (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
       }
 
       try {
@@ -1783,6 +1866,9 @@
         if (data.navlog) Object.assign(current.navlog, data.navlog);
         if (data.arrival) Object.assign(current.arrival, data.arrival);
         if (data.checklistAndPayload) Object.assign(current.checklistAndPayload, data.checklistAndPayload);
+        if (Array.isArray(data.ddlItems)) current.ddlItems = data.ddlItems;
+        if (Array.isArray(data.dispatchNotes)) current.dispatchNotes = data.dispatchNotes;
+        if (Array.isArray(data.escapeRoutes)) current.escapeRoutes = data.escapeRoutes;
         renderFlight();
       } else if (target === 'fleet') {
         const regTarget = data.reg || selectedFleetReg;
@@ -1822,6 +1908,7 @@
       const hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE));
       updateApiKeyStatusUI(hasKey);
       updateConnectivityUI();
+      updateStickyOffsets();
 
       const loadedLocal = loadLocalState();
       if (!loadedLocal) {
@@ -1831,14 +1918,17 @@
       renderFlight();
       renderFleet();
       renderAirports();
+      updateStickyOffsets();
 
+      window.addEventListener('resize', updateStickyOffsets);
+      window.addEventListener('scroll', updateStickyOffsets, { passive: true });
       window.addEventListener('online', async () => {
         updateConnectivityUI();
         await syncNowWithFirebase();
       });
       window.addEventListener('offline', () => {
         updateConnectivityUI();
-        setFirebaseOkIndicator(false);
+        setSyncBadge('Sin conexión · Local', 'warn');
       });
 
       await pullStateFromFirebase(true);
