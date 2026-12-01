@@ -3116,6 +3116,14 @@
                       Editar
                     </button>
                   ` : ''}
+                  <button
+                    type="button"
+                    onclick="deleteFleetCertificate('${ac.reg}', ${idx})"
+                    title="Eliminar campo"
+                    class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/35 transition"
+                  >
+                    Eliminar
+                  </button>
                 </div>
               </div>
             `;
@@ -3127,13 +3135,13 @@
     function getWorstSeverityForAircraft(ac) {
       let hasRed = false;
       let hasYellow = false;
-      for (const c of ac.certificates) {
-        if (String(c.value || '').trim().toLowerCase() === 'ilimitado') continue;
-        const exp = parseExpiryDate(c.value);
-        if (!exp) continue;
-        const diffDays = Math.ceil((exp.getTime() - REF_DATE.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDays <= 0) hasRed = true;
-        else if (diffDays <= 15) hasYellow = true;
+      const certs = Array.isArray(ac?.certificates) ? ac.certificates : [];
+      for (const c of certs) {
+        const valStr = String(c?.value || '').trim();
+        if (!valStr || valStr.toLowerCase() === 'ilimitado') continue;
+        const st = getCertificateTrafficLight(valStr);
+        if (st.dotClass === 'bg-rose-500') hasRed = true;
+        else if (st.dotClass === 'bg-amber-400') hasYellow = true;
       }
       if (hasRed) return 'bg-rose-500';
       if (hasYellow) return 'bg-amber-400';
@@ -3215,6 +3223,18 @@
       }
 
       closeAddCertModal();
+      renderFleet();
+      await persistBothLocalAndFirebase();
+    }
+
+    async function deleteFleetCertificate(reg, certIndex) {
+      const targetReg = reg || selectedFleetReg;
+      const ac = fleetData.find(item => item.reg === targetReg);
+      if (!ac || !Array.isArray(ac.certificates)) return;
+      const cert = ac.certificates[certIndex];
+      if (!cert) return;
+      if (!confirm(`¿Eliminar "${cert.name}" de ${ac.reg}?`)) return;
+      ac.certificates.splice(certIndex, 1);
       renderFleet();
       await persistBothLocalAndFirebase();
     }
