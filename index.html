@@ -1,1 +1,1117 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ready to Fly — EFB Dispatch & Fleet</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slatebg: '#0b1120',
+            panel: '#111827',
+            panel2: '#1e293b'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #0b1120; color: #f1f5f9; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30">
 
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 font-bold text-sm">
+          RTF
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
+            <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Offline-First
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">EFB · Flight Dispatch & Fleet Read-Only</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 bg-slatebg p-1 rounded-xl border border-slate-800">
+        <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
+          Vuelos
+        </button>
+        <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
+          Flota
+        </button>
+        <button id="tabBtnAI" onclick="openAIModal()" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-amber-300 hover:bg-amber-500/10 border border-amber-500/30 transition flex items-center gap-1.5">
+          <span>IA Foto</span>
+          <span id="apiKeyDot" class="w-2 h-2 rounded-full bg-slate-500" title="Estado API Key local"></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 space-y-5">
+
+    <!-- ==================== TAB: VUELOS ==================== -->
+    <section id="viewFlight" class="space-y-5">
+
+      <!-- Flight Selector + Quick Elevation Bar -->
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div>
+            <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / OFP Activo</label>
+            <select id="flightSelect" onchange="onFlightSelectChange()" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-sm font-semibold text-white focus:outline-none focus:border-sky-500">
+              <option value="ARE4908">ARE4908 · SBGR → SKBO (29NOV26 · EC-ODP)</option>
+            </select>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800">
+            <div class="text-[11px] text-slate-400">Origen Elevación</div>
+            <div id="hdrOriginElev" class="text-sm font-bold text-sky-300 tabular-nums">SBGR · 2.461 ft</div>
+          </div>
+          <div class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800">
+            <div class="text-[11px] text-slate-400">Destino Elevación</div>
+            <div id="hdrDestElev" class="text-sm font-bold text-emerald-300 tabular-nums">SKBO · 8.358 ft</div>
+          </div>
+          <div id="hdrAcftAlert" class="px-3 py-2 rounded-xl bg-slatebg border border-slate-800 text-xs text-slate-300">
+            Aeronave: <span id="hdrAcftReg" class="font-bold text-white">EC-ODP</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="toggleParserBox()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Pegar / Parsear Texto PDF
+          </button>
+          <button onclick="openAIModal('flight')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
+            Actualizar desde Foto (IA)
+          </button>
+        </div>
+      </div>
+
+      <!-- Optional Raw Dispatch Text Parser Box -->
+      <div id="parserBox" class="hidden bg-panel border border-sky-500/30 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-sky-300">Extractor de Texto de Dispatch (OFP / Navlog / Checklist / Ops Data)</h2>
+          <button onclick="toggleParserBox()" class="text-xs text-slate-400 hover:text-white">Cerrar</button>
+        </div>
+        <textarea id="rawOfpInput" rows="6" placeholder="Pega aquí el texto extraído del PDF del dispatch..." class="w-full bg-slatebg border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500"></textarea>
+        <div class="flex justify-end gap-2">
+          <button onclick="parseRawOfpToPreview()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
+            Extraer y Revisar Antes de Aplicar
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. IDENTIFICACIÓN -->
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">1. Identificación</h2>
+        <div id="secIdentificacion" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-sm tabular-nums"></div>
+      </div>
+
+      <!-- 2. PESOS Y FUEL & 5. LLEGADA -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-panel border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400">2. Pesos y Fuel (kg)</h2>
+            <span class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-md">
+              Prioridad: TOTAL
+            </span>
+          </div>
+          <div id="secPesosFuel" class="space-y-4"></div>
+        </div>
+
+        <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3">5. Llegada (Estimado en Toneladas)</h2>
+            <div id="secLlegada" class="space-y-3"></div>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-4 pt-3 border-t border-slate-800/80">
+            Combustible estimado a llegada leído desde <span class="text-slate-200 font-semibold">ARMG</span> (convertido a toneladas).
+          </p>
+        </div>
+      </div>
+
+      <!-- 3. RUTA & 4. NAVLOG -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-panel border border-slate-800 rounded-2xl p-4">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">3. Ruta</h2>
+          <div id="secRuta" class="space-y-3 text-sm"></div>
+        </div>
+
+        <div class="bg-panel border border-slate-800 rounded-2xl p-4">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">4. Navlog</h2>
+          <div id="secNavlog" class="space-y-2.5 text-sm"></div>
+        </div>
+      </div>
+
+      <!-- 6. CHECKLIST Y PAYLOAD -->
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">6. Checklist y Payload</h2>
+        <div id="secChecklistPayload" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-sm tabular-nums"></div>
+      </div>
+
+      <!-- 7. FLIGHT OPS ENGINEER DATA -->
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-3">7. Flight Ops Engineer Data</h2>
+        <div id="secOpsEngData" class="overflow-x-auto"></div>
+      </div>
+
+    </section>
+
+    <!-- ==================== TAB: FLOTA ==================== -->
+    <section id="viewFleet" class="hidden space-y-4">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white">Flota (13 Aeronaves · Solo Lectura)</h2>
+          <p class="text-xs text-slate-400">
+            Pulsa una matrícula para desplegar su ficha. Semáforo:
+            <span class="text-emerald-400 font-semibold">Verde</span> (&gt;15 días),
+            <span class="text-amber-300 font-semibold">Amarillo</span> (≤15 días),
+            <span class="text-rose-400 font-semibold">Rojo</span> (caducado). Sin edición ni checks.
+          </p>
+        </div>
+        <button onclick="openAIModal('fleet')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
+          Actualizar Certificado / Foto (IA)
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Registration List -->
+        <div class="lg:col-span-4 bg-panel border border-slate-800 rounded-2xl p-3 space-y-1.5" id="fleetListContainer"></div>
+
+        <!-- Read-Only Aircraft Detail Card -->
+        <div class="lg:col-span-8 bg-panel border border-slate-800 rounded-2xl p-5" id="fleetDetailContainer"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: IA FOTO (GOOGLE AI STUDIO) ==================== -->
+  <div id="aiModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Sincronización IA · Google AI Studio</h3>
+          <p class="text-xs text-slate-400">API key guardada solo en local en este dispositivo · Validación obligatoria antes de guardar</p>
+        </div>
+        <button onclick="closeAIModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <!-- Local API Key Config -->
+      <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2">
+        <label class="block text-xs font-semibold text-amber-300">Google AI Studio API Key (Local en dispositivo)</label>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="aiApiKeyInput" type="password" placeholder="AIzaSy..." class="flex-1 bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-400" />
+          <button onclick="saveLocalApiKey()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition">
+            Guardar en Local
+          </button>
+          <button onclick="clearLocalApiKey()" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+            Borrar
+          </button>
+        </div>
+        <p id="apiKeyStatusMsg" class="text-[11px] text-slate-400"></p>
+      </div>
+
+      <!-- Target & Photo Upload -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Destino de actualización</label>
+          <select id="aiTargetSelect" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+            <option value="flight">Vuelo activo (Datos Dispatch / Aeropuertos)</option>
+            <option value="fleet">Flota (Certificados de aeronave)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Foto / Captura de documento</label>
+          <input id="aiPhotoInput" type="file" accept="image/*" onchange="handlePhotoSelected(event)" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-600 file:text-white hover:file:bg-sky-500" />
+        </div>
+      </div>
+
+      <div id="aiPhotoPreviewWrap" class="hidden">
+        <img id="aiPhotoPreview" alt="Vista previa" class="max-h-48 rounded-xl border border-slate-800 object-contain bg-slatebg mx-auto" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1">Instrucción adicional (opcional)</label>
+        <input id="aiExtraNote" type="text" placeholder="Ej: Actualiza seguro de EC-ODP o elevación de SKBO..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="runGeminiVisionExtraction()" id="btnRunAI" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition">
+          Analizar Foto con AI Studio
+        </button>
+      </div>
+
+      <!-- Mandatory Validation / Confirmation Box -->
+      <div id="aiValidationBox" class="hidden bg-slatebg border border-emerald-500/40 rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+            Validación Requerida Antes de Guardar
+          </h4>
+          <span class="text-[11px] text-slate-400">Revisa los valores propuestos</span>
+        </div>
+        <pre id="aiProposalPreview" class="text-xs font-mono bg-panel p-3 rounded-lg border border-slate-800 text-slate-200 overflow-x-auto whitespace-pre-wrap"></pre>
+        <div class="flex justify-end gap-2">
+          <button onclick="discardAIProposal()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+            Descartar
+          </button>
+          <button onclick="confirmAndApplyAIProposal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+            Confirmar y Guardar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== REFERENCE DATE (2026-11-30) ====================
+    const REF_DATE = new Date('2026-11-30T00:00:00Z');
+    const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
+
+    // ==================== READ-ONLY FLEET DATA (13 AIRCRAFT) ====================
+    const FLEET_DATA = [
+      {
+        reg: 'EC-MAJ',
+        model: 'A330',
+        statusNote: 'Operativa GOL (GIG-LIS-GIG) · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '18-09-2031' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '14-12-2026' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NBN',
+        model: 'A330',
+        statusNote: 'Operativa AVIANCA · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '22-03-2032' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '10-12-2026' },
+          { name: 'Seguro Aeronave', value: '01-07-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NCK',
+        model: 'A330',
+        statusNote: 'Operativa LATAM / ETIHAD · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '05-06-2030' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '20-05-2027' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NHM',
+        model: 'A330',
+        statusNote: 'Operativa AIR CARAIBES / SAUDIA / AVIANCA · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '11-11-2031' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '04-12-2026' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NOF',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '19-01-2031' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '28-04-2027' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NOG',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '19-01-2031' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '12-03-2027' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NTX',
+        model: 'A330',
+        statusNote: 'Operativa AVIANCA · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '09-08-2030' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '22-02-2027' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NUI',
+        model: 'A330',
+        statusNote: 'Operativa LATAM / LATAM COLOMBIA · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '14-02-2031' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '19-01-2027' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-NYJ',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '27-07-2031' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '05-04-2027' },
+          { name: 'Seguro Aeronave', value: '15-08-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-ODP',
+        model: 'A330-243',
+        statusNote: 'MSN 988 · RR TRENT 772B-60 · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '30-04-2032' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '30-04-2027' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC', value: 'Ilimitado' },
+          { name: 'Lista de Matrícula', value: 'Ilimitado' },
+          { name: 'CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-ODQ',
+        model: 'A330',
+        statusNote: 'Operativa SAUDIA UMRAH · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '12-10-2032' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '18-03-2027' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-ODR',
+        model: 'A330',
+        statusNote: 'Operativa TUI / SAUDIA / SURINAM · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '12-10-2032' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '25-11-2026' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      },
+      {
+        reg: 'EC-ORP',
+        model: 'A330',
+        statusNote: 'Flota Wamos Air · Solo lectura',
+        certificates: [
+          { name: 'Certificado de Aeronavegabilidad', value: 'Ilimitado' },
+          { name: 'Certificado de Matrícula', value: '03-05-2032' },
+          { name: 'Revisión de Aeronavegabilidad (ARC)', value: '15-05-2027' },
+          { name: 'Seguro Aeronave', value: '16-06-2027' },
+          { name: 'Niveles de Ruido', value: 'Ilimitado' },
+          { name: 'Licencia Estación Aeronave / Radio', value: 'Ilimitado' },
+          { name: 'AOC / Lista de Matrícula / CAMO', value: 'Ilimitado' }
+        ]
+      }
+    ];
+
+    // ==================== FLIGHT DISPATCH DATA (ARE4908) ====================
+    const FLIGHTS_DATA = {
+      ARE4908: {
+        id: {
+          planNumber: '8130',
+          planName: 'ARE4908 / GRUBOG01',
+          origin: 'SBGR',
+          originElev: '2.461 ft',
+          destination: 'SKBO',
+          destElev: '8.358 ft',
+          speed: 'M0.80 / N0471',
+          date: '29NOV26',
+          registration: 'EC-ODP',
+          std: '19:15Z',
+          sta: '01:50Z'
+        },
+        fuelAndWeights: {
+          taxiFuelKg: 800,
+          tripFuelKg: 30095,
+          contingencyFuelKg: 1505,
+          alternateFuelKg: 3515,
+          finalReserveFuelKg: 2132,
+          additionalFuelKg: 0,
+          extraFuelKg: 2848,
+          discretionaryFuelKg: 0,
+          totalFuelKg: 40895, // Prioritized over TOF 40094
+          tofReferenceKg: 40094,
+          zfwKg: 158765,
+          towKg: 198859,
+          lawKg: 168765
+        },
+        route: {
+          departure: 'SBGR (RWY 10L · SID AMVU6A)',
+          arrival: 'SKBO (RWY 14B · STAR EGEP5E)',
+          waypoints: 'AMVUL · GERTU · UL201 · ARPAR · UL201 · ANLUK · DCT · EGEPI',
+          flightLevel: 'FL360 / ARPAR FL380',
+          windComponent: 'AV WIND COMP P000 (W/C ALTN SKCL: M001)'
+        },
+        navlog: {
+          toc: 'S2202.4 W04759.4 (FL360)',
+          turbulencePoints: 'Revisar reportes WX/PIREP y niveles en ruta UL201 / ANLUK / EGEP5E (sin turbulencia severa tabulada en columnas del navlog)',
+          tocTemp: 'M039 (-39°C)',
+          preTodPoint: 'ANLUK (N0040.1 W06940.7, FL380) previo a TOD'
+        },
+        arrival: {
+          destAirport: 'SKBO',
+          destEstFuelTonnes: 10.0, // ARMG 0100 -> 10.0 t (10.000 kg)
+          destEstWeightTonnes: 168.8, // LAW 168.765 kg -> ~168.8 t
+          altAirport: 'SKCL',
+          altEstFuelTonnes: 6.5, // ARMG SKCL 0065 -> 6.5 t (6.500 kg)
+          altEstWeightTonnes: 165.3 // Estimado tras tramo alternativo SKCL
+        },
+        checklistAndPayload: {
+          totalSeats: '288 (C20 Y268)',
+          performanceFactor: 'OFP 3.4 / FMS 1.4',
+          windRequest: 'NO (Software Thales EC-ODP no permite recibir vientos actualizados)',
+          paxExpected: '268 ADULTS',
+          paxPlanned: '268 ADULTS',
+          payloadExpectedKg: 35159,
+          payloadPlannedKg: 35500
+        },
+        opsEngineerData: [
+          {
+            role: 'Origen',
+            icao: 'SBGR',
+            category: 'B2 (A330-200 / A330-300)',
+            runways: 'RWY 10R/28L (LVO RWY 10R, ILS CAT I RWY 28L, PCR MTOW) · RWY 10L/28R (LVO RWY 10L, ILS CAT I RWY 28R, PCR MTOW)',
+            opHours: 'H24'
+          },
+          {
+            role: 'Destino',
+            icao: 'SKBO',
+            category: 'B4 (A330-200 / A330-300)',
+            runways: 'RWY 14R/32L (LVO RWY 14R, RNAV/RNP RWY 32L, PCR MTOW) · RWY 14L/32R (LVO RWY 14L, RNAV/RNP RWY 32R, PCR MTOW)',
+            opHours: 'H24 (restricciones nocturnas/franjas RWY 14/32 según horario Z)'
+          },
+          {
+            role: 'Alternativo 1',
+            icao: 'SKCL',
+            category: 'B2 (A330-200 / A330-300)',
+            runways: 'RWY 02/20 (ILS CAT I RWY 02, RNAV/RNP RWY 20, PCN MTOW)',
+            opHours: 'H24'
+          },
+          {
+            role: 'En Ruta (ETP/ENRALT)',
+            icao: 'SBCY · SBPV · SPQT',
+            category: 'B1 (A330-200 / A330-300)',
+            runways: 'SBCY RWY 17/35 (A332 PCR 222.881 kg) · SBPV RWY 01/19 (PCR MTOW) · SPQT RWY 06/24 (A332 PCR 224.456 kg)',
+            opHours: 'H24 (SBCY Cat 7 1300-2359Z; ver notas OP-405A)'
+          }
+        ]
+      }
+    };
+
+    let activeFlightKey = 'ARE4908';
+    let selectedFleetReg = 'EC-ODP';
+    let currentPhotoBase64 = null;
+    let currentPhotoMime = null;
+    let pendingAIProposal = null;
+
+    // ==================== HELPERS ====================
+    const fmtKg = (n) => `${Number(n || 0).toLocaleString('es-ES')} kg`;
+    const fmtT = (t) => `${Number(t || 0).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`;
+
+    function parseExpiryDate(str) {
+      if (!str || str.trim().toLowerCase() === 'ilimitado') return null;
+      const parts = str.trim().split('-');
+      if (parts.length !== 3) return null;
+      const [d, m, y] = parts.map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function getCertificateTrafficLight(valueStr) {
+      if (valueStr.trim().toLowerCase() === 'ilimitado') {
+        return {
+          badgeText: 'Ilimitado',
+          dotClass: 'bg-sky-400',
+          pillClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          daysInfo: 'Sin caducidad'
+        };
+      }
+      const exp = parseExpiryDate(valueStr);
+      if (!exp) {
+        return {
+          badgeText: valueStr,
+          dotClass: 'bg-slate-400',
+          pillClass: 'bg-slate-700/50 text-slate-300 border-slate-600',
+          daysInfo: ''
+        };
+      }
+      const diffDays = Math.ceil((exp.getTime() - REF_DATE.getTime()) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) {
+        return {
+          badgeText: `${valueStr} · Caducado`,
+          dotClass: 'bg-rose-500',
+          pillClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+          daysInfo: `Caducado hace ${Math.abs(diffDays)} d`
+        };
+      }
+      if (diffDays <= 15) {
+        return {
+          badgeText: `${valueStr} · ≤15d`,
+          dotClass: 'bg-amber-400',
+          pillClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+          daysInfo: `Vence en ${diffDays} d`
+        };
+      }
+      return {
+        badgeText: `${valueStr} · Vigente`,
+        dotClass: 'bg-emerald-500',
+        pillClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+        daysInfo: `${diffDays} d restantes`
+      };
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchTab(tab) {
+      const isFlight = tab === 'flight';
+      document.getElementById('viewFlight').classList.toggle('hidden', !isFlight);
+      document.getElementById('viewFleet').classList.toggle('hidden', isFlight);
+
+      document.getElementById('tabBtnFlight').className = isFlight
+        ? 'px-4 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition'
+        : 'px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
+
+      document.getElementById('tabBtnFleet').className = !isFlight
+        ? 'px-4 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition'
+        : 'px-4 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
+
+      if (!isFlight) renderFleet();
+    }
+
+    // ==================== RENDER FLIGHT DISPLAY ====================
+    function renderFlight() {
+      const f = FLIGHTS_DATA[activeFlightKey];
+      if (!f) return;
+
+      document.getElementById('hdrOriginElev').textContent = `${f.id.origin} · ${f.id.originElev}`;
+      document.getElementById('hdrDestElev').textContent = `${f.id.destination} · ${f.id.destElev}`;
+      document.getElementById('hdrAcftReg').textContent = f.id.registration;
+
+      // 1. Identificación
+      const idItems = [
+        ['Nº / Nombre Plan', `${f.id.planNumber} · ${f.id.planName}`],
+        ['Origen / Destino', `${f.id.origin} → ${f.id.destination}`],
+        ['Elev. Orig / Dest', `${f.id.originElev} / ${f.id.destElev}`],
+        ['Velocidad', f.id.speed],
+        ['Fecha', f.id.date],
+        ['Matrícula', f.id.registration],
+        ['STD', f.id.std],
+        ['STA', f.id.sta]
+      ];
+      document.getElementById('secIdentificacion').innerHTML = idItems.map(([label, val]) => `
+        <div class="bg-slatebg border border-slate-800/90 rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">${label}</div>
+          <div class="font-semibold text-white mt-0.5 break-words">${val}</div>
+        </div>
+      `).join('');
+
+      // 2. Pesos y Fuel (Prioritizing TOTAL)
+      const fw = f.fuelAndWeights;
+      const fuelRows = [
+        ['Taxi Fuel', fmtKg(fw.taxiFuelKg)],
+        ['Trip Fuel', fmtKg(fw.tripFuelKg)],
+        ['Contingency', fmtKg(fw.contingencyFuelKg)],
+        ['Alternate', fmtKg(fw.alternateFuelKg)],
+        ['Final Reserve', fmtKg(fw.finalReserveFuelKg)],
+        ['Additional', fmtKg(fw.additionalFuelKg)],
+        ['Extra Fuel', fmtKg(fw.extraFuelKg)],
+        ['Discretionary', fmtKg(fw.discretionaryFuelKg)]
+      ];
+      document.getElementById('secPesosFuel').innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
+          ${fuelRows.map(([k, v]) => `
+            <div class="bg-slatebg border border-slate-800 rounded-xl p-2.5">
+              <div class="text-slate-400">${k}</div>
+              <div class="text-sm font-semibold text-slate-100 mt-0.5">${v}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs tabular-nums pt-1">
+          <div class="bg-sky-500/10 border border-sky-500/40 rounded-xl p-3">
+            <div class="text-sky-300 font-semibold">TOTAL FUEL (Priorizado)</div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.totalFuelKg)}</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">Ref. TOF: ${fmtKg(fw.tofReferenceKg)}</div>
+          </div>
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+            <div class="text-slate-400">ZFW</div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.zfwKg)}</div>
+          </div>
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+            <div class="text-slate-400">TOW</div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.towKg)}</div>
+          </div>
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+            <div class="text-slate-400">LAW</div>
+            <div class="text-base font-bold text-white mt-0.5">${fmtKg(fw.lawKg)}</div>
+          </div>
+        </div>
+      `;
+
+      // 5. Llegada (Tonnes)
+      const arr = f.arrival;
+      document.getElementById('secLlegada').innerHTML = `
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3 tabular-nums">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Destino</span>
+            <span class="font-bold text-white">${arr.destAirport}</span>
+          </div>
+          <div class="mt-2 grid grid-cols-2 gap-2">
+            <div>
+              <div class="text-[11px] text-slate-400">Fuel Est. (ARMG)</div>
+              <div class="text-base font-bold text-emerald-300">${fmtT(arr.destEstFuelTonnes)}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-400">Peso Est.</div>
+              <div class="text-base font-bold text-white">${fmtT(arr.destEstWeightTonnes)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3 tabular-nums">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Alternativo</span>
+            <span class="font-bold text-white">${arr.altAirport}</span>
+          </div>
+          <div class="mt-2 grid grid-cols-2 gap-2">
+            <div>
+              <div class="text-[11px] text-slate-400">Fuel Est. (ARMG)</div>
+              <div class="text-base font-bold text-sky-300">${fmtT(arr.altEstFuelTonnes)}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-400">Peso Est.</div>
+              <div class="text-base font-bold text-white">${fmtT(arr.altEstWeightTonnes)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // 3. Ruta
+      const r = f.route;
+      document.getElementById('secRuta').innerHTML = `
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <span class="text-xs text-slate-400">Salida:</span>
+          <span class="font-semibold text-white ml-1">${r.departure}</span>
+        </div>
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <span class="text-xs text-slate-400">Llegada:</span>
+          <span class="font-semibold text-white ml-1">${r.arrival}</span>
+        </div>
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <div class="text-xs text-slate-400 mb-1">Waypoints</div>
+          <div class="font-mono text-xs text-sky-200 break-words">${r.waypoints}</div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+            <div class="text-xs text-slate-400">Nivel de Vuelo</div>
+            <div class="font-semibold text-white mt-0.5">${r.flightLevel}</div>
+          </div>
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+            <div class="text-xs text-slate-400">Componente de Viento</div>
+            <div class="font-semibold text-white mt-0.5">${r.windComponent}</div>
+          </div>
+        </div>
+      `;
+
+      // 4. Navlog
+      const nl = f.navlog;
+      document.getElementById('secNavlog').innerHTML = `
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <div class="text-xs text-slate-400">TOC</div>
+          <div class="font-semibold text-white mt-0.5">${nl.toc}</div>
+        </div>
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <div class="text-xs text-slate-400">Temperatura en TOC</div>
+          <div class="font-semibold text-sky-300 mt-0.5">${nl.tocTemp}</div>
+        </div>
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <div class="text-xs text-slate-400">Punto Previo al TOD</div>
+          <div class="font-semibold text-white mt-0.5">${nl.preTodPoint}</div>
+        </div>
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <div class="text-xs text-slate-400">Puntos con Turbulencia</div>
+          <div class="text-xs text-slate-200 mt-0.5">${nl.turbulencePoints}</div>
+        </div>
+      `;
+
+      // 6. Checklist y Payload
+      const cp = f.checklistAndPayload;
+      const cpItems = [
+        ['Asientos Totales', cp.totalSeats],
+        ['Performance Factor', cp.performanceFactor],
+        ['Wind Request', cp.windRequest],
+        ['Pasajeros (Expected / Planned)', `${cp.paxExpected} / ${cp.paxPlanned}`],
+        ['Payload Expected', fmtKg(cp.payloadExpectedKg)],
+        ['Payload Planned', fmtKg(cp.payloadPlannedKg)]
+      ];
+      document.getElementById('secChecklistPayload').innerHTML = cpItems.map(([k, v]) => `
+        <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
+          <div class="text-xs text-slate-400">${k}</div>
+          <div class="font-semibold text-white mt-0.5 break-words">${v}</div>
+        </div>
+      `).join('');
+
+      // 7. Flight Ops Engineer Data
+      document.getElementById('secOpsEngData').innerHTML = `
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-2 pr-3">Tramo / Tipo</th>
+              <th class="py-2 pr-3">ICAO</th>
+              <th class="py-2 pr-3">Categoría</th>
+              <th class="py-2 pr-3">Pistas</th>
+              <th class="py-2">Operational Hours</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/70">
+            ${f.opsEngineerData.map(row => `
+              <tr>
+                <td class="py-2.5 pr-3 font-semibold text-sky-300 whitespace-nowrap">${row.role}</td>
+                <td class="py-2.5 pr-3 font-mono font-bold text-white whitespace-nowrap">${row.icao}</td>
+                <td class="py-2.5 pr-3 text-slate-200">${row.category}</td>
+                <td class="py-2.5 pr-3 text-slate-300">${row.runways}</td>
+                <td class="py-2.5 text-slate-200">${row.opHours}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // ==================== RAW OFP TEXT PARSER ====================
+    function toggleParserBox() {
+      document.getElementById('parserBox').classList.toggle('hidden');
+    }
+
+    function parseRawOfpToPreview() {
+      const txt = document.getElementById('rawOfpInput').value || '';
+      if (!txt.trim()) return;
+
+      const current = JSON.parse(JSON.stringify(FLIGHTS_DATA[activeFlightKey]));
+      const taxiMatch = txt.match(/TAXY\s*FUEL\s*(\d+)/i);
+      const tripMatch = txt.match(/TRIP\s*FUEL\s*(\d+)/i);
+      const totalMatch = txt.match(/\bTOTAL\b\s*(\d{4,6})/i) || txt.match(/(\d{4,6})\s*\n\s*TOTAL/i);
+      const zfwMatch = txt.match(/\bZFW\b\s*(\d{5,6})/i);
+      const towMatch = txt.match(/\bTOW\b\s*(\d{5,6})/i);
+      const lawMatch = txt.match(/\bLAW\b\s*(\d{5,6})/i);
+
+      if (taxiMatch) current.fuelAndWeights.taxiFuelKg = Number(taxiMatch[1]);
+      if (tripMatch) current.fuelAndWeights.tripFuelKg = Number(tripMatch[1]);
+      if (totalMatch) current.fuelAndWeights.totalFuelKg = Number(totalMatch[1]);
+      if (zfwMatch) current.fuelAndWeights.zfwKg = Number(zfwMatch[1]);
+      if (towMatch) current.fuelAndWeights.towKg = Number(towMatch[1]);
+      if (lawMatch) current.fuelAndWeights.lawKg = Number(lawMatch[1]);
+
+      pendingAIProposal = { target: 'flight', data: current };
+      openAIModal('flight');
+      showAIValidationBox(current);
+    }
+
+    // ==================== RENDER READ-ONLY FLEET ====================
+    function renderFleet() {
+      const listEl = document.getElementById('fleetListContainer');
+      const detailEl = document.getElementById('fleetDetailContainer');
+
+      listEl.innerHTML = FLEET_DATA.map(ac => {
+        const active = ac.reg === selectedFleetReg;
+        const worstSeverity = getWorstSeverityForAircraft(ac);
+        return `
+          <button
+            type="button"
+            onclick="selectFleetAircraft('${ac.reg}')"
+            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left transition border ${
+              active
+                ? 'bg-sky-600/20 border-sky-500/50 text-white'
+                : 'bg-slatebg/70 border-slate-800/80 text-slate-300 hover:bg-panel2'
+            }"
+          >
+            <div class="flex items-center gap-2.5">
+              <span class="w-2.5 h-2.5 rounded-full ${worstSeverity}"></span>
+              <span class="font-mono font-bold text-sm">${ac.reg}</span>
+              <span class="text-xs text-slate-400">${ac.model}</span>
+            </div>
+            <span class="text-xs text-slate-400">›</span>
+          </button>
+        `;
+      }).join('');
+
+      const ac = FLEET_DATA.find(item => item.reg === selectedFleetReg) || FLEET_DATA[0];
+      detailEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-4">
+          <div>
+            <div class="flex items-center gap-2.5">
+              <h3 class="text-xl font-bold font-mono text-white">${ac.reg}</h3>
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                SOLO LECTURA
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">${ac.model} · ${ac.statusNote}</p>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          ${ac.certificates.map(cert => {
+            const st = getCertificateTrafficLight(cert.value);
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-slatebg border border-slate-800 rounded-xl px-4 py-3 select-none">
+                <div class="flex items-center gap-3">
+                  <span class="w-3 h-3 rounded-full ${st.dotClass} shrink-0"></span>
+                  <span class="text-sm font-medium text-slate-100">${cert.name}</span>
+                </div>
+                <div class="flex items-center gap-3">
+                  ${st.daysInfo ? `<span class="text-xs text-slate-400">${st.daysInfo}</span>` : ''}
+                  <span class="text-xs font-semibold px-2.5 py-1 rounded-lg border ${st.pillClass}">
+                    ${st.badgeText}
+                  </span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function getWorstSeverityForAircraft(ac) {
+      let hasRed = false;
+      let hasYellow = false;
+      for (const c of ac.certificates) {
+        if (c.value.trim().toLowerCase() === 'ilimitado') continue;
+        const exp = parseExpiryDate(c.value);
+        if (!exp) continue;
+        const diffDays = Math.ceil((exp.getTime() - REF_DATE.getTime()) / (1000 * 60 * 60 * 24));
+        if (diffDays < 0) hasRed = true;
+        else if (diffDays <= 15) hasYellow = true;
+      }
+      if (hasRed) return 'bg-rose-500';
+      if (hasYellow) return 'bg-amber-400';
+      return 'bg-emerald-500';
+    }
+
+    function selectFleetAircraft(reg) {
+      selectedFleetReg = reg;
+      renderFleet();
+    }
+
+    // ==================== AI STUDIO (LOCAL API KEY + MANDATORY CONFIRMATION) ====================
+    function openAIModal(defaultTarget = null) {
+      const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      document.getElementById('aiApiKeyInput').value = savedKey;
+      updateApiKeyStatusUI(Boolean(savedKey));
+      if (defaultTarget) {
+        document.getElementById('aiTargetSelect').value = defaultTarget;
+      }
+      document.getElementById('aiModal').classList.remove('hidden');
+    }
+
+    function closeAIModal() {
+      document.getElementById('aiModal').classList.add('hidden');
+    }
+
+    function saveLocalApiKey() {
+      const val = document.getElementById('aiApiKeyInput').value.trim();
+      if (!val) {
+        updateApiKeyStatusUI(false, 'Introduce una API key válida de Google AI Studio.');
+        return;
+      }
+      localStorage.setItem(API_KEY_STORAGE, val);
+      updateApiKeyStatusUI(true, 'API key guardada únicamente en local en este dispositivo.');
+    }
+
+    function clearLocalApiKey() {
+      localStorage.removeItem(API_KEY_STORAGE);
+      document.getElementById('aiApiKeyInput').value = '';
+      updateApiKeyStatusUI(false, 'API key local eliminada.');
+    }
+
+    function updateApiKeyStatusUI(hasKey, customMsg = '') {
+      const dot = document.getElementById('apiKeyDot');
+      const msg = document.getElementById('apiKeyStatusMsg');
+      dot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-slate-500';
+      msg.textContent = customMsg || (hasKey
+        ? 'API key configurada en almacenamiento local del dispositivo.'
+        : 'Sin API key guardada en local todavía.');
+    }
+
+    function handlePhotoSelected(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      currentPhotoMime = file.type || 'image/jpeg';
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || '');
+        document.getElementById('aiPhotoPreview').src = result;
+        document.getElementById('aiPhotoPreviewWrap').classList.remove('hidden');
+        currentPhotoBase64 = result.split(',')[1] || null;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function runGeminiVisionExtraction() {
+      const apiKey = (document.getElementById('aiApiKeyInput').value || localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      if (!apiKey) {
+        updateApiKeyStatusUI(false, 'Guarda primero tu API key de Google AI Studio en local.');
+        return;
+      }
+      if (!currentPhotoBase64) {
+        updateApiKeyStatusUI(true, 'Selecciona primero una foto o captura.');
+        return;
+      }
+
+      const target = document.getElementById('aiTargetSelect').value;
+      const extraNote = document.getElementById('aiExtraNote').value.trim();
+      const btn = document.getElementById('btnRunAI');
+      btn.disabled = true;
+      btn.textContent = 'Analizando...';
+
+      const prompt = target === 'fleet'
+        ? `Extrae de esta imagen los datos de aeronave o certificados (matrícula, nombre del certificado, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`
+        : `Extrae de esta imagen datos de plan de vuelo/dispatch o aeropuerto (origen, destino, elevación en ft, combustibles en kg priorizando TOTAL, pesos en kg, ruta, navlog, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: currentPhotoMime, data: currentPhotoBase64 } }
+              ]
+            }]
+          })
+        });
+
+        const data = await resp.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleaned = rawText.replace(/```json|```/gi, '').trim();
+        let parsedJson;
+        try {
+          parsedJson = JSON.parse(cleaned);
+        } catch {
+          parsedJson = { rawExtraction: rawText };
+        }
+
+        pendingAIProposal = { target, data: parsedJson };
+        showAIValidationBox(parsedJson);
+      } catch (err) {
+        pendingAIProposal = { target, data: { error: String(err.message || err) } };
+        showAIValidationBox(pendingAIProposal.data);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Analizar Foto con AI Studio';
+      }
+    }
+
+    function showAIValidationBox(payload) {
+      document.getElementById('aiProposalPreview').textContent = JSON.stringify(payload, null, 2);
+      document.getElementById('aiValidationBox').classList.remove('hidden');
+    }
+
+    function discardAIProposal() {
+      pendingAIProposal = null;
+      document.getElementById('aiValidationBox').classList.add('hidden');
+    }
+
+    function confirmAndApplyAIProposal() {
+      if (!pendingAIProposal) return;
+      const { target, data } = pendingAIProposal;
+
+      if (target === 'flight') {
+        const current = FLIGHTS_DATA[activeFlightKey];
+        if (data.fuelAndWeights) Object.assign(current.fuelAndWeights, data.fuelAndWeights);
+        if (data.id) Object.assign(current.id, data.id);
+        if (data.route) Object.assign(current.route, data.route);
+        if (data.navlog) Object.assign(current.navlog, data.navlog);
+        if (data.arrival) Object.assign(current.arrival, data.arrival);
+        if (data.checklistAndPayload) Object.assign(current.checklistAndPayload, data.checklistAndPayload);
+        renderFlight();
+      } else if (target === 'fleet') {
+        const regTarget = data.reg || selectedFleetReg;
+        const ac = FLEET_DATA.find(item => item.reg === regTarget);
+        if (ac && Array.isArray(data.certificates)) {
+          for (const upd of data.certificates) {
+            const existing = ac.certificates.find(c => c.name.toLowerCase() === String(upd.name || '').toLowerCase());
+            if (existing && upd.value) {
+              existing.value = upd.value;
+            }
+          }
+          selectedFleetReg = ac.reg;
+          renderFleet();
+        }
+      }
+
+      discardAIProposal();
+      closeAIModal();
+    }
+
+    // ==================== INIT ====================
+    (function init() {
+      const hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE));
+      updateApiKeyStatusUI(hasKey);
+      renderFlight();
+      renderFleet();
+    })();
+  </script>
+</body>
+</html>
