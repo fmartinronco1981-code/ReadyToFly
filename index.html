@@ -2413,6 +2413,63 @@
       updateApiKeyStatusUI(Boolean(localStorage.getItem(API_KEY_STORAGE)), 'Análisis cancelado por el usuario.');
     }
 
+    function parseJsonLoose(rawText) {
+      const cleaned = String(rawText || '')
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
+      try {
+        return JSON.parse(cleaned);
+      } catch {
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        }
+        throw new Error('La respuesta del modelo no contenía un JSON válido.');
+      }
+    }
+
+    async function callSingleGeminiModel(modelName, apiKey, prompt, mimeType, base64Data, signal) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const payloadBody = {
+        contents: [{
+          parts: [
+            { text: prompt },
+            { inline_data: { mime_type: mimeType || 'image/jpeg', data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1
+        }
+      };
+
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify(payloadBody)
+      });
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const apiErrMsg = data?.error?.message || `HTTP ${resp.status}`;
+        throw new Error(`[${modelName}] ${apiErrMsg}`);
+      }
+
+      const rawText = (data?.candidates?.[0]?.content?.parts || [])
+        .map(p => p?.text || '')
+        .join('')
+        .trim();
+
+      if (!rawText) {
+        throw new Error(`[${modelName}] Respuesta vacía`);
+      }
+
+      return parseJsonLoose(rawText);
+    }
+
     async function runGeminiVisionExtraction() {
       const apiKey = (document.getElementById('aiApiKeyInput').value || localStorage.getItem(API_KEY_STORAGE) || '').trim();
       if (!apiKey) {
@@ -2431,6 +2488,7 @@
         clearTimeout(activeAITimeoutId);
       }
 
+      discardAIProposal();
       cancelledByUserAI = false;
       const target = document.getElementById('aiTargetSelect').value;
       const extraNote = document.getElementById('aiExtraNote').value.trim();
@@ -2442,11 +2500,17 @@
 
       let prompt = '';
       if (target === 'fleet') {
-        prompt = `Extrae de esta imagen los datos de aeronave o certificados/equipos (matrícula, nombre del certificado o equipo como Desfibrilador/Chalecos, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`;
+        prompt = `Eres un extractor de datos aeronáuticos. Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
+{"reg": "EC-...", "certificates": [{"name": "Nombre del certificado o equipo", "value": "DD-MM-YYYY o Ilimitado"}]}
+Incluye todos los certificados, fechas o equipos visibles (como Desfibrilador, Chalecos, ARC, Seguro, Matrícula, etc.). ${extraNote ? 'Nota: ' + extraNote : ''}`;
       } else if (target === 'airports') {
-        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category, opHours, runways, opsAlerts). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}. Nota extra: ${extraNote}`;
+        prompt = `Eres un extractor de datos de aeropuertos. Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
+{"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}
+No inventes datos que no estén en la imagen. ${extraNote ? 'Nota: ' + extraNote : ''}`;
       } else {
-        prompt = `Extrae de esta imagen datos de plan de vuelo/dispatch (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
+        prompt = `Eres un extractor de datos de despacho y plan de vuelo (OFP / Navlog / Checklist / DDL). Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con los campos detectados entre estas claves:
+{"id": {}, "fuelAndWeights": {}, "route": {}, "navlog": {}, "arrival": {}, "checklistAndPayload": {}, "ddlItems": [], "dispatchNotes": [], "escapeRoutes": []}
+Incluye solo los campos y valores que aparezcan claramente en la imagen. ${extraNote ? 'Nota: ' + extraNote : ''}`;
       }
 
       const controller = new AbortController();
@@ -2455,76 +2519,46 @@
       const timeoutId = setTimeout(() => {
         timedOut = true;
         controller.abort();
-      }, 35000);
+      }, 40000);
       activeAITimeoutId = timeoutId;
+
       const modelsToTry = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-2.5-flash'];
+      const errors = [];
 
       try {
-        let lastError = null;
         let resolvedPayload = null;
 
         for (const modelName of modelsToTry) {
           if (cancelledByUserAI || controller.signal.aborted) break;
+          updateApiKeyStatusUI(true, `Consultando ${modelName}...`);
           try {
-            const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const resp = await fetch(endpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              signal: controller.signal,
-              body: JSON.stringify({
-                contents: [{
-                  parts: [
-                    { text: prompt },
-                    { inline_data: { mime_type: currentPhotoMime, data: currentPhotoBase64 } }
-                  ]
-                }],
-                generationConfig: {
-                  responseMimeType: 'application/json',
-                  temperature: 0.1
-                }
-              })
-            });
-
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok) {
-              const apiErrMsg = data?.error?.message || `HTTP ${resp.status}`;
-              throw new Error(`[${modelName}] ${apiErrMsg}`);
-            }
-
-            const rawText = (data?.candidates?.[0]?.content?.parts || [])
-              .map(p => p?.text || '')
-              .join('')
-              .trim();
-
-            if (!rawText) {
-              throw new Error(`[${modelName}] Respuesta vacía de Gemini`);
-            }
-
-            const cleaned = rawText.replace(/```json|```/gi, '').trim();
-            try {
-              resolvedPayload = JSON.parse(cleaned);
-            } catch {
-              resolvedPayload = { rawExtraction: rawText };
-            }
-            lastError = null;
+            resolvedPayload = await callSingleGeminiModel(
+              modelName,
+              apiKey,
+              prompt,
+              currentPhotoMime,
+              currentPhotoBase64,
+              controller.signal
+            );
+            updateApiKeyStatusUI(true, `Lectura correcta con ${modelName}. Revisa y confirma.`);
             break;
           } catch (err) {
-            lastError = err;
+            const msg = String(err?.message || err);
+            errors.push(msg);
             if (cancelledByUserAI || timedOut || err?.name === 'AbortError') break;
           }
         }
 
-        if (!cancelledByUserAI && lastError && !resolvedPayload) {
-          resolvedPayload = {
-            error: timedOut
-              ? 'Tiempo de espera agotado (35s). Comprueba la conexión o prueba con una foto más ligera.'
-              : String(lastError.message || lastError)
-          };
-        }
+        if (cancelledByUserAI) return;
 
-        if (!cancelledByUserAI && resolvedPayload) {
+        if (resolvedPayload && !resolvedPayload.error) {
           pendingAIProposal = { target, data: resolvedPayload };
           showAIValidationBox(resolvedPayload);
+        } else {
+          const finalMsg = timedOut
+            ? 'Tiempo de espera agotado (40s). Prueba con una foto más recortada o ligera.'
+            : (errors.join(' | ') || 'No se pudo extraer información de la imagen.');
+          updateApiKeyStatusUI(true, finalMsg);
         }
       } finally {
         if (activeAITimeoutId === timeoutId) {
