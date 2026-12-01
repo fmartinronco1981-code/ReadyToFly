@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly — EFB Dispatch, Fleet, Airports & Limits</title>
+  <title>Ready to Fly — Flights, Fleet, Airports & Limits</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -44,7 +44,7 @@
         </div>
       </div>
 
-      <!-- Navigation Tabs -->
+      <!-- Main Navigation Tabs -->
       <nav id="mainNavTabs" class="flex flex-wrap items-center gap-1.5 bg-slatebg p-1 rounded-xl border border-slate-800">
         <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
           Flights
@@ -221,23 +221,20 @@
     <section id="viewAirports" class="hidden space-y-4">
       <div id="airportsFixedBar" class="hidden fixed left-0 right-0 z-20 bg-panel/95 backdrop-blur border-b border-slate-800 shadow-lg shadow-black/40 px-4 py-2.5">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-base font-bold text-white">Base de Datos de Aeropuertos</h2>
-            <p class="text-xs text-slate-400">
-              Los dispatches actualizan los datos operativos; tus notas añadidas a mano nunca se sobrescriben.
-            </p>
-          </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="openAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
-              + Añadir Aeropuerto
+            <button type="button" onclick="openAirportBriefingModal(selectedAirportIcao, 'photo')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition">
+              Tomar Foto Briefing
             </button>
-            <button type="button" onclick="openAIModal('airports')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/40 transition">
-              Actualizar desde Foto (IA)
+            <button type="button" onclick="openAirportBriefingModal(selectedAirportIcao, 'manual')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 transition">
+              + Anotación Briefing
+            </button>
+            <button type="button" onclick="openAddAirportModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-panel2 hover:bg-slate-700 text-white border border-slate-700 transition">
+              + Aeropuerto
             </button>
           </div>
         </div>
       </div>
-      <div id="airportsFixedSpacer" class="h-16"></div>
+      <div id="airportsFixedSpacer" class="h-14"></div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-4 bg-panel border border-slate-800 rounded-2xl p-3 space-y-1.5" id="airportListContainer"></div>
@@ -336,7 +333,7 @@
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
           <h3 class="text-base font-bold text-white">Añadir / Actualizar Aeropuerto</h3>
-          <p class="text-xs text-slate-400">Actualiza datos operativos conservando tus notas manuales</p>
+          <p class="text-xs text-slate-400">Guarda en local y en Firebase</p>
         </div>
         <button type="button" onclick="closeAddAirportModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
@@ -352,18 +349,18 @@
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Categoría</label>
-          <input id="newAptCat" type="text" placeholder="Ej: B4 (A330-200 / A330-300)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+          <input id="newAptCat" type="text" placeholder="Ej: B4 (11 puntos JAR-OPS)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Horas Operativas</label>
-          <input id="newAptHours" type="text" placeholder="Ej: H24" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+          <input id="newAptHours" type="text" placeholder="Ej: ATS H24 · Local UTC/GMT -5" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
         <div class="sm:col-span-2">
           <label class="block font-semibold text-slate-300 mb-1">Pistas</label>
-          <input id="newAptRunways" type="text" placeholder="Ej: RWY 14R/32L · RWY 14L/32R" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+          <input id="newAptRunways" type="text" placeholder="Ej: RWY 14L/32R · RWY 14R/32L" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
         <div class="sm:col-span-2 border-t border-slate-800 pt-3 space-y-2">
-          <div class="font-semibold text-emerald-300">Campo extra añadido a mano (no lo sobrescribe dispatch)</div>
+          <div class="font-semibold text-emerald-300">Campo extra manual</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <input id="newAptCustomLabel" type="text" placeholder="Nombre del dato (Ej: Handling / Slot)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
             <input id="newAptCustomValue" type="text" placeholder="Valor (Ej: South / PPR requerido)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
@@ -382,13 +379,65 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: BRIEFING DEL AEROPUERTO ==================== -->
+  <div id="airportBriefingModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-slate-700 rounded-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 id="briefingModalTitle" class="text-base font-bold text-white">Briefing · SKBO</h3>
+          <p id="briefingModalSubtitle" class="text-xs text-slate-400">Guardado en local y en Firebase</p>
+        </div>
+        <button type="button" onclick="closeAirportBriefingModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="toggleBriefingManualForm(true)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          + Añadir Anotación a Mano
+        </button>
+        <button type="button" onclick="openAIModal('airports')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition">
+          Tomar / Elegir Foto (IA)
+        </button>
+      </div>
+
+      <!-- Formulario nueva / edición anotación manual del briefing -->
+      <div id="briefingManualFormBox" class="hidden bg-slatebg border border-emerald-500/35 rounded-xl p-4 space-y-3 text-xs">
+        <div id="briefingFormModeBadge" class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Nueva anotación en briefing</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Sección / Apartado</label>
+            <input id="briefingNoteSectionInput" type="text" placeholder="Ej: 1.1.1b RWY Restrictions, EOSID, Warnings..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block font-semibold text-slate-300 mb-1">Título de la anotación</label>
+            <input id="briefingNoteTitleInput" type="text" placeholder="Título..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Detalle / Texto</label>
+          <textarea id="briefingNoteBodyInput" rows="3" placeholder="Escribe la anotación operativa para el briefing..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="cancelBriefingManualForm()" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+            Cancelar
+          </button>
+          <button type="button" onclick="saveBriefingManualNote()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+            Guardar Anotación
+          </button>
+        </div>
+      </div>
+
+      <!-- Contenido estructurado del briefing -->
+      <div id="airportBriefingBody" class="space-y-4 text-xs"></div>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: NOTAS DE AEROPUERTO ==================== -->
   <div id="airportNotesModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-panel border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
           <h3 id="notesModalTitle" class="text-base font-bold text-white">Notas del Aeropuerto</h3>
-          <p class="text-xs text-slate-400">Notas manuales protegidas · Guardadas en local y en Firebase</p>
+          <p class="text-xs text-slate-400">Guardadas en local y en Firebase</p>
         </div>
         <button type="button" onclick="closeAirportNotesModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
@@ -431,8 +480,8 @@
     <div class="bg-panel border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-5 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
-          <h3 class="text-base font-bold text-white">IA Foto · Extractor y Editor de Plan de Vuelo</h3>
-          <p class="text-[11px] text-slate-400">Adjunta una o varias fotos del plan de vuelo, revisa/modifica los campos extraídos y guarda.</p>
+          <h3 class="text-base font-bold text-white">IA Foto · Extractor y Editor</h3>
+          <p class="text-[11px] text-slate-400">Adjunta una o varias fotos, revisa/modifica los campos extraídos y guarda en local y Firebase.</p>
         </div>
         <button type="button" onclick="closeAIModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
@@ -462,7 +511,7 @@
           <select id="aiTargetSelect" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
             <option value="flight">Plan de Vuelo activo (OFP / Navlog / Pesos / Llegada)</option>
             <option value="fleet">Flota (Certificados / Equipos de aeronave)</option>
-            <option value="airports">Aeropuertos (Actualizar datos de aeropuertos)</option>
+            <option value="airports">Aeropuertos · Briefing (Foto / "Fotocopia")</option>
           </select>
         </div>
         <div>
@@ -490,7 +539,7 @@
 
       <div>
         <label class="block text-xs font-semibold text-slate-300 mb-1">Instrucción o modificación adicional (opcional)</label>
-        <input id="aiExtraNote" type="text" placeholder="Ej: Corrige el fuel en destino a 9.8 t, actualiza hora local o añade punto de turbulencia..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        <input id="aiExtraNote" type="text" placeholder="Ej: Añade al briefing de SKBO, corrige altitud o extrae runway / RED / ACC / EO ACC..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
       </div>
 
       <div class="flex justify-end gap-2 pt-1">
@@ -674,7 +723,7 @@
     // ==================== CONFIGURACIÓN LOCAL & FIREBASE RTDB ====================
     const REF_DATE = new Date('2026-11-30T00:00:00Z');
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
-    const STATE_STORAGE_KEY = 'rtf_offline_state_v11';
+    const STATE_STORAGE_KEY = 'rtf_offline_state_v12';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
 
     function makeBaseCertificates(arcDate, insuranceDate, defibDate = '31-12-2026', vestsDate = '31-12-2026') {
@@ -957,6 +1006,99 @@
       }
     ];
 
+    function createDefaultBriefing(icao, name = '', elev = '', cat = '', hrs = '', rwys = '') {
+      return {
+        headerTitle: `${icao} / ${icao}${name ? ` — ${name}` : ''}`,
+        revision: '',
+        operationalInfo: [
+          ...(hrs ? [{ label: 'Local Time / ATS', value: hrs }] : []),
+          ...(elev ? [{ label: 'Airfield Elevation', value: elev }] : []),
+          ...(cat ? [{ label: 'Airport Category', value: cat }] : [])
+        ],
+        runwayCharacteristics: [],
+        runwayAltitudes: [],
+        preferentialRwys: [],
+        rwyRestrictions: [],
+        crewRequirements: [],
+        warnings: [],
+        arrivalProcedures: [],
+        missedApproach: [],
+        manualEntries: []
+      };
+    }
+
+    const SKBO_DEFAULT_BRIEFING = {
+      headerTitle: 'SKBO / BOG — COLOMBIA BOGOTÁ EL DORADO INTL',
+      revision: 'REV 22 · WAMOS AIR AIRPORT BRIEFING',
+      operationalInfo: [
+        { label: 'Local Time', value: 'UTC/GMT -5' },
+        { label: 'ARFF', value: 'CAT 10' },
+        { label: 'Airfield Elevation', value: '8.358 ft' },
+        { label: 'Reference Coordinates', value: "04°42'10\"N, 074°08'52\"W" },
+        { label: 'Magnetic Variation', value: '8.0° W' },
+        { label: 'ATS', value: 'H24' },
+        { label: 'Airport Category', value: 'B4 (11 JAR-OPS points · OP-405A)' }
+      ],
+      runwayCharacteristics: [
+        { designator: '14L', lengthWidth: '3.800 / 45 m', pcn: 'PCR MTOW', tora: '3.800 m', lda: '3.800 m', toda: '3.950 m', asda: '3.800 m' },
+        { designator: '32R', lengthWidth: '3.800 / 45 m', pcn: 'PCR MTOW', tora: '3.800 m', lda: '3.800 m', toda: '3.950 m', asda: '3.800 m' },
+        { designator: '14R', lengthWidth: '3.800 / 45 m', pcn: 'PCR MTOW', tora: '3.800 m', lda: '3.800 m', toda: '4.100 m', asda: '3.860 m' },
+        { designator: '32L', lengthWidth: '3.800 / 45 m', pcn: 'PCR MTOW', tora: '3.800 m', lda: '3.800 m', toda: '4.100 m', asda: '3.860 m' }
+      ],
+      runwayAltitudes: [
+        { runway: 'RWY 14L', procedure: 'VAPO4R', thrRed: '9900', acc: '11000', eoAcc: '10200' },
+        { runway: 'RWY 14L', procedure: 'LIXA4U', thrRed: '9900', acc: '11000', eoAcc: '10200' },
+        { runway: 'RWY 14L', procedure: 'POVS5U', thrRed: '9900', acc: '11000', eoAcc: '10200' },
+        { runway: 'RWY 14R', procedure: 'VAPO4R', thrRed: '9900', acc: '11000', eoAcc: '9900' },
+        { runway: 'RWY 14R', procedure: 'LIXA4U', thrRed: '9900', acc: '11000', eoAcc: '9900' },
+        { runway: 'RWY 32L', procedure: 'BOGU4C', thrRed: '9900', acc: '11000', eoAcc: '9900' },
+        { runway: 'RWY 32R', procedure: 'BOGU4C', thrRed: '9900', acc: '11000', eoAcc: '9900' }
+      ],
+      preferentialRwys: [
+        'Slope: +/- 0.03% on RWY 14L/32R, +/- 0.02% 14R/32L.',
+        'East Configuration (preferida en condiciones normales si la componente de cola no supera 5 kt): LDG/TKOF RWY 14L/R.',
+        'West Configuration: LDG RWY 32R/L · TKOF RWY 32L/R.',
+        'Opposing Configuration: LDG RWY 14L/R · TKOF RWY 32R/L.',
+        'Entre 0500Z-1000Z se prefiere Opposing Configuration, salvo si: superficie afectada por agua/barro/goma/otros, techo < 500 ft y/o VIS < 1.500 m, previsión de windshear o tormentas, o viento cruzado (con ráfagas) > 15 kt o cola (con ráfagas) > 5 kt.'
+      ],
+      rwyRestrictions: [
+        'RWY 14L/32R: 1200Z-0459Z NO RESTR · 0500Z-0959Z RWY 14L LDG, RWY 32R TKOF · 1000Z-1159Z RWY 14L LDG/TKOF.',
+        'RWY 14R/32L: 1200Z-0300Z NO RESTR · 0301Z-0459Z RWY 14R LDG · 0500Z-0959Z RWY 14R LDG, RWY 32L TKOF · 1000Z-1159Z RWY 14R LDG/TKOF.',
+        'Aeronaves con mercancías peligrosas clase 1 deben usar RWY 32L para TKOF (32R si 32L está cerrada).',
+        'Aeronaves con clasificación acústica QC ≥ 4 no pueden despegar desde RWY 14L ni RWY 14R.',
+        'Salvo restricción de longitud de pista disponible, no se permite despegar desde ninguna intersección de pista.'
+      ],
+      crewRequirements: [
+        'Cualificación B4: briefing con cartas Jeppesen + briefing de aeródromo y certificación en dispatch checklist (Cyberjet).',
+        'GPS y EGPWS obligatorios para operación en Bogotá.',
+        'Cumplimiento estricto del SOP y procedimientos del briefing.',
+        'Operación estándar en BOG nominada como despegue y aterrizaje del Comandante (CM1). Un TRI (solo TRI) puede delegar en el otro tripulante bajo su supervisión estrecha y directa.',
+        'Vuelo manual al mínimo: conectar el piloto automático tan pronto como sea práctico de acuerdo con SOP.'
+      ],
+      warnings: [
+        'Planificar 250 kt IAS por debajo de FL184 / 18.400 ft (verificar TL/TA).',
+        'Zonas no visibles desde torre: Stands 82-87 y 101-107.',
+        'Aves en cercanía del aeródromo, especialmente entre septiembre y octubre; desplazamientos en T/O y LDG de 10:30-12:00 LT (N-S) y 22:00-23:30 LT (S-N).',
+        'Emisiones láser en despegue y aproximación.',
+        'Antena sin iluminar en 04°51\'36"N 074°15\'72"W.',
+        'Torre de control en 04°42\'21.83"N 074°09\'08.41"W, altura 282 ft (86 m).'
+      ],
+      arrivalProcedures: [
+        'Completar el Approach Briefing centrándose en la planificación de escape route y actualizarlo ante cambios durante el vuelo.',
+        'Asegurar que el peso de aterrizaje sea inferior al Approach Climb Limit Weight para las condiciones dadas.',
+        'Los gradientes de motor al aire con todos los motores operativos se alcanzan siempre.'
+      ],
+      missedApproach: [
+        'Gradientes y restricciones de ascenso deben alcanzarse y franquearse con un motor inoperativo; comprobar siempre requisitos de mínimos.',
+        'Realizar comprobaciones en EFB según QUICK LESSON N18 - Flysmart & PEP Go-Around.',
+        'Si no se alcanzan los gradientes publicados tras la comprobación EFB antes del go-around, aplicar siempre el EOSID de la sección 1.1.3.f (OM-A 8.1.2.f.2).',
+        'RWY 14R · EOSID tras MISAP: altitud de aceleración 9.900 ft.',
+        'RWY 14R ILS Z / ILS X / VOR: requiere gradiente de ascenso del 4% hasta 14.000 ft → aplicar EOSID 1.1.3.f (aceleración 9.900 ft).',
+        'RWY 14R ILS Y: requiere 2,5% y 3% hasta 13.000 ft (A330-243 TRENT 772B · tabla de pesos límite en Tn para información; consultar QUICK LESSON N18).'
+      ],
+      manualEntries: []
+    };
+
     const DEFAULT_AIRPORTS_DATA = {
       SBGR: {
         icao: 'SBGR',
@@ -964,17 +1106,19 @@
         category: 'Bravo 2',
         opHours: 'H24',
         runways: 'RWY 10R/28L (LVO RWY 10R, ILS CAT I RWY 28L, PCR MTOW) · RWY 10L/28R (LVO RWY 10L, ILS CAT I RWY 28R, PCR MTOW)',
-        opsAlerts: 'Aves en cercanía, cometas/globos no tripulados hasta 1.500 ft AGL · Taxi out W26-27: 800 kg · RWY 10L MTOW 235T (160°/12 kt, 22°C, QNH 1020, WET RA).',
-        manualNotes: []
+        manualNotes: [],
+        manualCustomFields: [],
+        briefing: createDefaultBriefing('SBGR', 'São Paulo / Guarulhos', '2.461 ft', 'Bravo 2', 'H24', 'RWY 10R/28L · RWY 10L/28R')
       },
       SKBO: {
         icao: 'SKBO',
         elevation: '8.358 ft',
         category: 'Bravo 4',
-        opHours: 'H24 (0500-0959Z arr RWY 14L/14R, dep RWY 32R/32L; 1000-1159Z RWY 14L/14R; 0301-0459Z arr RWY 14R)',
-        runways: 'RWY 14R/32L (LVO RWY 14R, RNAV/RNP RWY 32L, PCR MTOW) · RWY 14L/32R (LVO RWY 14L, RNAV/RNP RWY 32R, PCR MTOW)',
-        opsAlerts: 'Elevación > 4.500 ft, offset > 3° final, aves migratorias (ago-nov), riesgo interferencia GPS / láser, visibilidad torre reducida parkings 82-87 y 101-107 · Marshaller + wingwalkers obligatorios en entrada a stand.',
-        manualNotes: []
+        opHours: 'H24 · Local UTC/GMT -5',
+        runways: 'RWY 14L/32R · RWY 14R/32L (3.800 m × 45 m · PCR MTOW)',
+        manualNotes: [],
+        manualCustomFields: [],
+        briefing: JSON.parse(JSON.stringify(SKBO_DEFAULT_BRIEFING))
       },
       SKCL: {
         icao: 'SKCL',
@@ -982,17 +1126,19 @@
         category: 'Bravo 2',
         opHours: 'H24',
         runways: 'RWY 02/20 (ILS CAT I RWY 02, RNAV/RNP RWY 20, PCN MTOW)',
-        opsAlerts: 'Terreno montañoso / MSA alta, aves y parapentes en cercanía.',
-        manualNotes: []
+        manualNotes: [],
+        manualCustomFields: [],
+        briefing: createDefaultBriefing('SKCL', 'Cali / Alfonso Bonilla Aragón', '3.150 ft', 'Bravo 2', 'H24', 'RWY 02/20')
       },
       SBCY: {
         icao: 'SBCY',
         elevation: '692 ft',
         category: 'B2',
-        opHours: 'H24 (Cat 7 1300-2359Z; ver notas OP-405A)',
+        opHours: 'H24 (Cat 7 1300-2359Z)',
         runways: 'RWY 17/35 (A332 PCR 222.881 kg)',
-        opsAlerts: 'Offset > 3° final, aves, Twy E prohibida con tráfico código 3/4 en T/O o LDG, coordinación previa en operaciones no regulares.',
-        manualNotes: []
+        manualNotes: [],
+        manualCustomFields: [],
+        briefing: createDefaultBriefing('SBCY', 'Cuiabá', '692 ft', 'B2', 'H24 (Cat 7 1300-2359Z)', 'RWY 17/35')
       },
       SBPV: {
         icao: 'SBPV',
@@ -1000,8 +1146,9 @@
         category: 'B2',
         opHours: 'H24',
         runways: 'RWY 01/19 (PCR MTOW)',
-        opsAlerts: 'No confundir RWY con Av. Lauro Sodré (a 984 ft de Thr 01) · Tráfico de entrenamiento y ultraligeros.',
-        manualNotes: []
+        manualNotes: [],
+        manualCustomFields: [],
+        briefing: createDefaultBriefing('SBPV', 'Porto Velho', '290 ft', 'B2', 'H24', 'RWY 01/19')
       },
       SPQT: {
         icao: 'SPQT',
@@ -1009,8 +1156,9 @@
         category: 'B2',
         opHours: 'H24',
         runways: 'RWY 06/24 (A332 PCR 224.456 kg)',
-        opsAlerts: 'Contaminación por goma en RWY 06, aves, visibilidad torre limitada en sectores NW/S/SW y tramos de pista · NOTAM A0892/26 PCR 840.',
-        manualNotes: []
+        manualNotes: [],
+        manualCustomFields: [],
+        briefing: createDefaultBriefing('SPQT', 'Iquitos', '305 ft', 'B2', 'H24', 'RWY 06/24')
       }
     };
 
@@ -1728,6 +1876,85 @@
       return [];
     }
 
+    function mergeBriefingObjects(baseBr, incBr, icao) {
+      const base = {
+        ...createDefaultBriefing(icao),
+        ...(baseBr || {})
+      };
+      if (!incBr || typeof incBr !== 'object') return base;
+
+      const mergeUniqueList = (arrA, arrB) => {
+        const a = Array.isArray(arrA) ? arrA : [];
+        const b = Array.isArray(arrB) ? arrB : [];
+        const out = [...a];
+        for (const item of b) {
+          if (!item) continue;
+          const key = typeof item === 'string' ? item.trim() : JSON.stringify(item);
+          const exists = out.some(x => (typeof x === 'string' ? x.trim() : JSON.stringify(x)) === key);
+          if (!exists) out.push(item);
+        }
+        return out;
+      };
+
+      const infoMap = new Map();
+      for (const it of (Array.isArray(base.operationalInfo) ? base.operationalInfo : [])) {
+        if (it && it.label) infoMap.set(String(it.label).trim().toLowerCase(), it);
+      }
+      for (const it of (Array.isArray(incBr.operationalInfo) ? incBr.operationalInfo : [])) {
+        if (it && it.label && String(it.value || '').trim()) {
+          infoMap.set(String(it.label).trim().toLowerCase(), { label: it.label, value: it.value });
+        }
+      }
+
+      const altList = Array.isArray(base.runwayAltitudes) ? [...base.runwayAltitudes] : [];
+      if (Array.isArray(incBr.runwayAltitudes)) {
+        for (const row of incBr.runwayAltitudes) {
+          if (!row || (!row.runway && !row.procedure)) continue;
+          const rwy = String(row.runway || '').trim().toUpperCase();
+          const proc = String(row.procedure || '').trim().toUpperCase();
+          const idx = altList.findIndex(x =>
+            String(x.runway || '').trim().toUpperCase() === rwy &&
+            String(x.procedure || '').trim().toUpperCase() === proc
+          );
+          const normRow = {
+            runway: rwy || 'RWY',
+            procedure: proc || 'SID',
+            thrRed: String(row.thrRed ?? row.thr_red ?? row.red ?? '').trim(),
+            acc: String(row.acc ?? '').trim(),
+            eoAcc: String(row.eoAcc ?? row.eo_acc ?? '').trim()
+          };
+          if (idx >= 0) altList[idx] = { ...altList[idx], ...normRow };
+          else altList.push(normRow);
+        }
+      }
+
+      const manualMap = new Map();
+      for (const m of (Array.isArray(base.manualEntries) ? base.manualEntries : [])) {
+        if (m && (m.title || m.text)) manualMap.set(m.id || `${m.title}__${m.text}`, m);
+      }
+      for (const m of (Array.isArray(incBr.manualEntries) ? incBr.manualEntries : [])) {
+        if (m && (m.title || m.text)) {
+          const k = m.id || `${m.title}__${m.text}`;
+          if (!manualMap.has(k)) manualMap.set(k, m);
+        }
+      }
+
+      return {
+        headerTitle: String(incBr.headerTitle || base.headerTitle || icao).trim(),
+        revision: String(incBr.revision || base.revision || '').trim(),
+        operationalInfo: Array.from(infoMap.values()),
+        runwayCharacteristics: mergeUniqueList(base.runwayCharacteristics, incBr.runwayCharacteristics),
+        runwayAltitudes: altList,
+        preferentialRwys: mergeUniqueList(base.preferentialRwys, incBr.preferentialRwys),
+        rwyRestrictions: mergeUniqueList(base.rwyRestrictions, incBr.rwyRestrictions),
+        crewRequirements: mergeUniqueList(base.crewRequirements, incBr.crewRequirements),
+        warnings: mergeUniqueList(base.warnings, incBr.warnings),
+        arrivalProcedures: mergeUniqueList(base.arrivalProcedures, incBr.arrivalProcedures),
+        missedApproach: mergeUniqueList(base.missedApproach, incBr.missedApproach),
+        manualEntries: Array.from(manualMap.values())
+      };
+    }
+
     function applyDispatchAirportUpdates(currentMap, incomingMap, options = { keepExistingManualNotes: true, keepExistingManualFields: true }) {
       const next = JSON.parse(JSON.stringify(currentMap || {}));
       if (!incomingMap || typeof incomingMap !== 'object') return next;
@@ -1743,9 +1970,9 @@
           category: '',
           opHours: '',
           runways: '',
-          opsAlerts: '',
           manualNotes: [],
-          manualCustomFields: []
+          manualCustomFields: [],
+          briefing: createDefaultBriefing(icao)
         };
 
         const preservedManualNotes = options.keepExistingManualNotes !== false
@@ -1763,16 +1990,41 @@
           return hasVal(prop) ? info[prop] : fallback;
         };
 
+        const nextElev = pickDispatchField('elevation', prev.elevation);
+        const nextCat = pickDispatchField('category', prev.category);
+        const nextHrs = pickDispatchField('opHours', prev.opHours);
+        const nextRwys = pickDispatchField('runways', prev.runways);
+
+        let mergedBriefing = mergeBriefingObjects(
+          prev.briefing || createDefaultBriefing(icao, '', nextElev, nextCat, nextHrs, nextRwys),
+          info.briefing,
+          icao
+        );
+
+        if (Array.isArray(info.briefingNewEntries)) {
+          const nowLbl = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+          for (const entry of info.briefingNewEntries) {
+            if (!entry || (!entry.title && !entry.text)) continue;
+            mergedBriefing.manualEntries.unshift({
+              id: entry.id || `br_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              section: String(entry.section || 'Briefing').trim(),
+              title: String(entry.title || 'Anotación foto').trim(),
+              text: String(entry.text || '').trim(),
+              dateLabel: entry.dateLabel || nowLbl
+            });
+          }
+        }
+
         next[icao] = {
           icao,
-          elevation: pickDispatchField('elevation', prev.elevation),
-          category: pickDispatchField('category', prev.category),
-          opHours: pickDispatchField('opHours', prev.opHours),
-          runways: pickDispatchField('runways', prev.runways),
-          opsAlerts: pickDispatchField('opsAlerts', prev.opsAlerts || ''),
+          elevation: nextElev,
+          category: nextCat,
+          opHours: nextHrs,
+          runways: nextRwys,
           manualNotes: preservedManualNotes,
           manualCustomFields: preservedManualFields,
-          manualLockedFields
+          manualLockedFields,
+          briefing: mergedBriefing
         };
       }
       return next;
@@ -1806,6 +2058,10 @@
           if (!fieldMap.has(fKey)) fieldMap.set(fKey, cf);
         }
         next[icao].manualCustomFields = Array.from(fieldMap.values());
+
+        if (info?.briefing) {
+          next[icao].briefing = mergeBriefingObjects(next[icao].briefing, info.briefing, icao);
+        }
       }
       return next;
     }
@@ -2894,7 +3150,7 @@
       await persistBothLocalAndFirebase();
     }
 
-    // ==================== RENDER AIRPORTS + PROTECTED MANUAL NOTES ====================
+    // ==================== RENDER AIRPORTS + BRIEFING + MANUAL NOTES ====================
     function renderAirports() {
       updateStickyOffsets();
       const listEl = document.getElementById('airportListContainer');
@@ -2926,7 +3182,7 @@
             tabindex="0"
             onclick="selectAirport('${icao}')"
             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectAirport('${icao}');}"
-            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left transition border cursor-pointer ${
+            class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-left transition border cursor-pointer ${
               active
                 ? 'bg-sky-600/20 border-sky-500/50 text-white'
                 : 'bg-slatebg/70 border-slate-800/80 text-slate-300 hover:bg-panel2'
@@ -2936,7 +3192,14 @@
               <div class="font-mono font-bold text-sm">${icao}</div>
               <div class="text-[11px] text-slate-400">${apt.elevation || 'Elev. —'}</div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onclick="event.stopPropagation(); openAirportBriefingModal('${icao}')"
+                class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-sky-500/15 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 transition"
+              >
+                Briefing
+              </button>
               <button
                 type="button"
                 onclick="${notesBtnClick}"
@@ -2952,6 +3215,9 @@
 
       const apt = airportsData[selectedAirportIcao];
       const notesCount = Array.isArray(apt.manualNotes) ? apt.manualNotes.length : 0;
+      const br = apt.briefing || createDefaultBriefing(apt.icao);
+      const rwyAltCount = Array.isArray(br.runwayAltitudes) ? br.runwayAltitudes.length : 0;
+      const brManualCount = Array.isArray(br.manualEntries) ? br.manualEntries.length : 0;
 
       detailEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-4">
@@ -2962,15 +3228,24 @@
                 ${apt.elevation || 'Elev. —'}
               </span>
             </div>
-            <p class="text-xs text-slate-400 mt-1">${apt.category || 'Categoría —'}</p>
+            <p class="text-xs text-slate-400 mt-1">${apt.category || 'Categoría —'}${br.revision ? ` · ${br.revision}` : ''}</p>
           </div>
-          <button
-            type="button"
-            onclick="openAirportNotesModal('${apt.icao}')"
-            class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition"
-          >
-            Notas (${notesCount})
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick="openAirportBriefingModal('${apt.icao}')"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition"
+            >
+              Briefing (${rwyAltCount + brManualCount})
+            </button>
+            <button
+              type="button"
+              onclick="openAirportNotesModal('${apt.icao}')"
+              class="px-4 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition"
+            >
+              Notas (${notesCount})
+            </button>
+          </div>
         </div>
 
         ${(() => {
@@ -2978,7 +3253,7 @@
           const customHtml = customFields.map(cf => `
             <div class="bg-slatebg border border-emerald-500/30 rounded-xl p-3.5 flex items-start justify-between gap-2">
               <div>
-                <div class="text-emerald-300 font-semibold">${cf.label} <span class="text-[10px] font-normal text-slate-400">· manual</span></div>
+                <div class="text-emerald-300 font-semibold">${cf.label}</div>
                 <div class="text-sm font-bold text-white mt-0.5">${cf.value || '—'}</div>
               </div>
               <button
@@ -3001,16 +3276,10 @@
             <div class="text-sm font-bold text-white mt-0.5">${apt.opHours || '—'}</div>
           </div>
           <div class="sm:col-span-2 bg-slatebg border border-slate-800 rounded-xl p-3.5">
-            <div class="text-slate-400 mb-1">Pistas y Procedimientos</div>
+            <div class="text-slate-400 mb-1">Pistas</div>
             <div class="text-sm font-medium text-slate-100">${apt.runways || '—'}</div>
           </div>
           ${customHtml}
-          ${apt.opsAlerts ? `
-            <div class="sm:col-span-2 bg-slatebg border border-amber-500/25 rounded-xl p-3.5">
-              <div class="text-amber-300 font-semibold mb-1">Avisos Operativos Dispatch</div>
-              <div class="text-xs text-slate-200">${apt.opsAlerts}</div>
-            </div>
-          ` : ''}
         </div>
           `;
         })()}
@@ -3098,6 +3367,263 @@
       await persistBothLocalAndFirebase();
     }
 
+    // ==================== BRIEFING MODAL & MANUAL ENTRIES ====================
+    let briefingEditEntryId = null;
+
+    function openAirportBriefingModal(icao, initialMode = null) {
+      selectedAirportIcao = icao || selectedAirportIcao;
+      briefingEditEntryId = null;
+      document.getElementById('briefingManualFormBox').classList.add('hidden');
+      renderAirportBriefingModal();
+      document.getElementById('airportBriefingModal').classList.remove('hidden');
+
+      if (initialMode === 'manual') {
+        toggleBriefingManualForm(true);
+      } else if (initialMode === 'photo') {
+        openAIModal('airports');
+      }
+    }
+
+    function closeAirportBriefingModal() {
+      briefingEditEntryId = null;
+      document.getElementById('briefingManualFormBox').classList.add('hidden');
+      document.getElementById('airportBriefingModal').classList.add('hidden');
+    }
+
+    function toggleBriefingManualForm(forceOpen = null) {
+      const box = document.getElementById('briefingManualFormBox');
+      const nextOpen = forceOpen === null ? box.classList.contains('hidden') : Boolean(forceOpen);
+      box.classList.toggle('hidden', !nextOpen);
+      if (nextOpen && !briefingEditEntryId) {
+        document.getElementById('briefingFormModeBadge').textContent = 'Nueva anotación en briefing';
+        document.getElementById('briefingNoteSectionInput').value = '';
+        document.getElementById('briefingNoteTitleInput').value = '';
+        document.getElementById('briefingNoteBodyInput').value = '';
+        document.getElementById('briefingNoteTitleInput').focus();
+      }
+    }
+
+    function startEditBriefingEntry(entryId) {
+      const apt = airportsData[selectedAirportIcao];
+      const entries = Array.isArray(apt?.briefing?.manualEntries) ? apt.briefing.manualEntries : [];
+      const target = entries.find(e => String(e.id) === String(entryId));
+      if (!target) return;
+
+      briefingEditEntryId = target.id;
+      document.getElementById('briefingManualFormBox').classList.remove('hidden');
+      document.getElementById('briefingFormModeBadge').textContent = 'Editando anotación del briefing';
+      document.getElementById('briefingNoteSectionInput').value = target.section || '';
+      document.getElementById('briefingNoteTitleInput').value = target.title || '';
+      document.getElementById('briefingNoteBodyInput').value = target.text || '';
+      document.getElementById('briefingNoteTitleInput').focus();
+    }
+
+    function cancelBriefingManualForm() {
+      briefingEditEntryId = null;
+      document.getElementById('briefingManualFormBox').classList.add('hidden');
+    }
+
+    async function saveBriefingManualNote() {
+      const section = document.getElementById('briefingNoteSectionInput').value.trim();
+      const title = document.getElementById('briefingNoteTitleInput').value.trim();
+      const text = document.getElementById('briefingNoteBodyInput').value.trim();
+      if (!title && !text) return;
+
+      const apt = airportsData[selectedAirportIcao];
+      if (!apt) return;
+      if (!apt.briefing) apt.briefing = createDefaultBriefing(apt.icao);
+      if (!Array.isArray(apt.briefing.manualEntries)) apt.briefing.manualEntries = [];
+
+      const nowLbl = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      if (briefingEditEntryId) {
+        const item = apt.briefing.manualEntries.find(e => String(e.id) === String(briefingEditEntryId));
+        if (item) {
+          item.section = section || 'Briefing';
+          item.title = title || 'Anotación';
+          item.text = text;
+          item.dateLabel = nowLbl;
+        }
+        briefingEditEntryId = null;
+      } else {
+        apt.briefing.manualEntries.unshift({
+          id: `br_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          section: section || 'Briefing',
+          title: title || 'Anotación',
+          text,
+          dateLabel: nowLbl
+        });
+      }
+
+      document.getElementById('briefingManualFormBox').classList.add('hidden');
+      renderAirportBriefingModal();
+      renderAirports();
+      await persistBothLocalAndFirebase();
+    }
+
+    async function deleteBriefingManualEntry(entryId) {
+      const apt = airportsData[selectedAirportIcao];
+      if (!apt?.briefing?.manualEntries) return;
+      apt.briefing.manualEntries = apt.briefing.manualEntries.filter(e => String(e.id) !== String(entryId));
+      renderAirportBriefingModal();
+      renderAirports();
+      await persistBothLocalAndFirebase();
+    }
+
+    function renderAirportBriefingModal() {
+      const apt = airportsData[selectedAirportIcao];
+      if (!apt) return;
+      const br = mergeBriefingObjects(createDefaultBriefing(apt.icao, '', apt.elevation, apt.category, apt.opHours, apt.runways), apt.briefing, apt.icao);
+      apt.briefing = br;
+
+      document.getElementById('briefingModalTitle').textContent = `Briefing · ${br.headerTitle || apt.icao}`;
+      document.getElementById('briefingModalSubtitle').textContent = br.revision || `${apt.icao} · Local y Firebase`;
+
+      const renderBulletCard = (secTitle, arr, accentClass = 'text-sky-300') => {
+        if (!Array.isArray(arr) || !arr.length) return '';
+        return `
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="font-bold uppercase tracking-wider text-[11px] ${accentClass}">${secTitle}</div>
+            <ul class="space-y-1.5 text-slate-200 list-disc pl-4">
+              ${arr.map(line => `<li>${line}</li>`).join('')}
+            </ul>
+          </div>
+        `;
+      };
+
+      const manualHtml = Array.isArray(br.manualEntries) && br.manualEntries.length
+        ? `
+          <div class="bg-slatebg border border-emerald-500/30 rounded-xl p-3.5 space-y-2.5">
+            <div class="font-bold uppercase tracking-wider text-[11px] text-emerald-300">
+              Anotaciones del Briefing (${br.manualEntries.length})
+            </div>
+            <div class="space-y-2">
+              ${br.manualEntries.map(e => `
+                <div class="bg-panel border border-slate-800 rounded-xl p-3 flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      ${e.section ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${e.section}</span>` : ''}
+                      <span class="font-bold text-white">${e.title}</span>
+                    </div>
+                    <p class="text-slate-200 mt-1 whitespace-pre-wrap">${e.text}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${e.dateLabel ? `<span class="text-[11px] text-slate-400 mr-1">${e.dateLabel}</span>` : ''}
+                    <button type="button" onclick="startEditBriefingEntry('${e.id}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/35">
+                      Editar
+                    </button>
+                    <button type="button" onclick="deleteBriefingManualEntry('${e.id}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/35">
+                      Borrar
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+      const rwyAltHtml = Array.isArray(br.runwayAltitudes) && br.runwayAltitudes.length
+        ? `
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="font-bold uppercase tracking-wider text-[11px] text-sky-300">
+              Runway · THR RED / ACC / EO ACC Altitudes (ft)
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-slate-800">
+              <table class="w-full text-left border-collapse text-xs tabular-nums">
+                <thead>
+                  <tr class="bg-panel border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="py-2 px-3">Runway</th>
+                    <th class="py-2 px-3">SID / Proc</th>
+                    <th class="py-2 px-3">THR RED (ft)</th>
+                    <th class="py-2 px-3">ACC (ft)</th>
+                    <th class="py-2 px-3">EO ACC (ft)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">
+                  ${br.runwayAltitudes.map(r => `
+                    <tr class="hover:bg-panel2/50">
+                      <td class="py-2 px-3 font-mono font-bold text-white">${r.runway || '—'}</td>
+                      <td class="py-2 px-3 font-mono text-slate-200">${r.procedure || '—'}</td>
+                      <td class="py-2 px-3 font-mono font-bold text-sky-300">${r.thrRed || '—'}</td>
+                      <td class="py-2 px-3 font-mono font-bold text-emerald-300">${r.acc || '—'}</td>
+                      <td class="py-2 px-3 font-mono font-bold text-amber-300">${r.eoAcc || '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `
+        : '';
+
+      const rwyCharHtml = Array.isArray(br.runwayCharacteristics) && br.runwayCharacteristics.length
+        ? `
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="font-bold uppercase tracking-wider text-[11px] text-sky-300">1.1.1 Runway Characteristics</div>
+            <div class="overflow-x-auto rounded-lg border border-slate-800">
+              <table class="w-full text-left border-collapse text-xs tabular-nums">
+                <thead>
+                  <tr class="bg-panel border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th class="py-2 px-3">RWY</th>
+                    <th class="py-2 px-3">Length/Width</th>
+                    <th class="py-2 px-3">PCN/PCR</th>
+                    <th class="py-2 px-3">TORA</th>
+                    <th class="py-2 px-3">LDA</th>
+                    <th class="py-2 px-3">TODA</th>
+                    <th class="py-2 px-3">ASDA</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/80">
+                  ${br.runwayCharacteristics.map(c => `
+                    <tr class="hover:bg-panel2/50">
+                      <td class="py-2 px-3 font-mono font-bold text-white">${c.designator || '—'}</td>
+                      <td class="py-2 px-3 font-mono text-slate-200">${c.lengthWidth || '—'}</td>
+                      <td class="py-2 px-3 font-mono text-slate-300">${c.pcn || '—'}</td>
+                      <td class="py-2 px-3 font-mono text-sky-300">${c.tora || '—'}</td>
+                      <td class="py-2 px-3 font-mono text-sky-300">${c.lda || '—'}</td>
+                      <td class="py-2 px-3 font-mono text-sky-300">${c.toda || '—'}</td>
+                      <td class="py-2 px-3 font-mono text-sky-300">${c.asda || '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `
+        : '';
+
+      const opInfoHtml = Array.isArray(br.operationalInfo) && br.operationalInfo.length
+        ? `
+          <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+            <div class="font-bold uppercase tracking-wider text-[11px] text-sky-300">1.1 Airport Operational Information</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              ${br.operationalInfo.map(it => `
+                <div class="bg-panel border border-slate-800 rounded-lg p-2.5">
+                  <div class="text-[11px] text-slate-400">${it.label}</div>
+                  <div class="font-semibold text-white mt-0.5">${it.value}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+      document.getElementById('airportBriefingBody').innerHTML = `
+        ${manualHtml}
+        ${opInfoHtml}
+        ${rwyAltHtml}
+        ${rwyCharHtml}
+        ${renderBulletCard('1.1.1a Preferential RWYs', br.preferentialRwys, 'text-sky-300')}
+        ${renderBulletCard('1.1.1b RWY Restrictions', br.rwyRestrictions, 'text-amber-300')}
+        ${renderBulletCard('1.1.2 Crew Qualification & Restrictions', br.crewRequirements, 'text-sky-300')}
+        ${renderBulletCard('1.1.3c Warnings', br.warnings, 'text-rose-300')}
+        ${renderBulletCard('1.1.3d Arrival Procedures (AEO)', br.arrivalProcedures, 'text-emerald-300')}
+        ${renderBulletCard('1.1.3e Missed Approach / EOSID', br.missedApproach, 'text-amber-300')}
+      `;
+    }
+
+    // ==================== AIRPORT MANUAL NOTES MODAL ====================
     let notesEditMode = false;
     let editingNoteId = null;
     let highlightedNoteId = null;
@@ -3532,8 +4058,32 @@
 {"reg": "EC-...", "certificates": [{"name": "Nombre del certificado o equipo", "value": "DD-MM-YYYY o Ilimitado"}]}
 Incluye todos los certificados, fechas o equipos visibles (como Desfibrilador, Chalecos, ARC, Seguro, Matrícula, etc.). ${extraNote ? 'Instrucción/modificación: ' + extraNote : ''}`;
       } else if (target === 'airports') {
-        prompt = `Eres un extractor de datos de aeropuertos. Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
-{"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}
+        prompt = `Eres un extractor de datos de aeropuertos y briefings operativos. Aeropuerto seleccionado por defecto si no aparece otro: "${selectedAirportIcao}".
+Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
+{
+  "airports": {
+    "ICAO": {
+      "icao": "ICAO",
+      "elevation": "",
+      "category": "",
+      "opHours": "",
+      "runways": "",
+      "briefing": {
+        "headerTitle": "",
+        "revision": "",
+        "operationalInfo": [{"label": "", "value": ""}],
+        "runwayAltitudes": [{"runway": "RWY ...", "procedure": "SID/PROC", "thrRed": "", "acc": "", "eoAcc": ""}],
+        "preferentialRwys": [],
+        "rwyRestrictions": [],
+        "crewRequirements": [],
+        "warnings": [],
+        "arrivalProcedures": [],
+        "missedApproach": []
+      },
+      "briefingNewEntries": [{"section": "", "title": "", "text": ""}]
+    }
+  }
+}
 No inventes datos que no estén en la imagen. ${extraNote ? 'Instrucción/modificación: ' + extraNote : ''}`;
       } else {
         prompt = `Eres un extractor experto de planes de vuelo aeronáuticos (OFP / Navlog / Pesos / Llegada / Dispatch). Lee esta imagen con precisión y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
@@ -3635,23 +4185,27 @@ Omite únicamente los campos que no aparezcan en la imagen, y aplica cualquier i
               ? pendingAIProposal.data
               : flightsData[activeFlightKey];
             const mergedFlight = mergeFlightPatch(baseForMerge, resolvedPayload);
-            pendingAIProposal = { target: 'flight', data: mergedFlight, rawExtracted: resolvedPayload };
+            pendingAIProposal = { target: 'flight', data: mergedFlight, rawPatch: resolvedPayload };
             showAIValidationBox(mergedFlight);
           } else {
             pendingAIProposal = { target, data: resolvedPayload };
             showAIValidationBox(resolvedPayload);
           }
         } else {
-          const finalMsg = timedOut
-            ? 'Tiempo de espera agotado (45s). Prueba con una foto más recortada o ligera.'
-            : (errors.join(' | ') || 'No se pudo extraer información de la imagen.');
-          updateApiKeyStatusUI(true, finalMsg);
+          const reason = timedOut
+            ? 'Tiempo de espera agotado (45 s). Pulsa de nuevo para reintentar.'
+            : (errors.join(' · ') || 'No se pudo completar la lectura.');
+          updateApiKeyStatusUI(true, reason);
         }
+      } catch (err) {
+        if (cancelledByUserAI) return;
+        const msg = timedOut
+          ? 'Tiempo de espera agotado (45 s).'
+          : (err?.message || 'Error de conexión con Gemini.');
+        updateApiKeyStatusUI(true, msg);
       } finally {
-        if (activeAITimeoutId === timeoutId) {
-          clearTimeout(timeoutId);
-          activeAITimeoutId = null;
-        }
+        clearTimeout(timeoutId);
+        activeAITimeoutId = null;
         if (activeAIController === controller) {
           activeAIController = null;
         }
@@ -3662,106 +4216,162 @@ Omite únicamente los campos que no aparezcan en la imagen, y aplica cualquier i
     }
 
     function mergeFlightPatch(baseFlight, patch) {
-      const current = normalizeFlightRecord(baseFlight, activeFlightKey);
-      if (!patch || typeof patch !== 'object') return current;
+      const base = normalizeFlightRecord(baseFlight, activeFlightKey);
+      if (!patch || typeof patch !== 'object') return base;
 
-      const cleanObj = (obj) => {
-        const out = {};
-        if (!obj || typeof obj !== 'object') return out;
-        for (const [k, v] of Object.entries(obj)) {
-          if (v !== undefined && v !== null && String(v).trim() !== '') {
-            out[k] = v;
-          }
+      const nextKey = String(patch.flightKey || patch.key || base.id.planCodeLine?.replace(/^8130-/, '') || activeFlightKey)
+        .trim().toUpperCase() || activeFlightKey;
+
+      const merged = {
+        ...base,
+        _targetFlightKey: nextKey,
+        id: { ...base.id },
+        fuelAndWeights: {
+          ...base.fuelAndWeights,
+          fuelItems: [...base.fuelAndWeights.fuelItems]
+        },
+        arrival: { ...base.arrival },
+        route: { ...base.route },
+        navlog: { ...base.navlog },
+        checklistAndPayload: { ...base.checklistAndPayload },
+        dispatchNotes: [...base.dispatchNotes],
+        ddlItems: [...base.ddlItems]
+      };
+
+      const setIfNonEmpty = (obj, k, val) => {
+        if (val !== undefined && val !== null && String(val).trim() !== '') {
+          obj[k] = String(val).trim();
         }
-        return out;
       };
 
-      const idPatch = cleanObj(patch.id);
-      const fwPatch = cleanObj(patch.fuelAndWeights);
-      const arrPatch = cleanObj(patch.arrival);
-      const routePatch = cleanObj(patch.route);
-      const navlogPatch = cleanObj(patch.navlog);
-      const cpPatch = cleanObj(patch.checklistAndPayload);
+      if (patch.id && typeof patch.id === 'object') {
+        for (const [k, v] of Object.entries(patch.id)) {
+          setIfNonEmpty(merged.id, k, v);
+        }
+      }
+      setIfNonEmpty(merged.id, 'origin', patch.origin);
+      setIfNonEmpty(merged.id, 'destination', patch.destination);
+      setIfNonEmpty(merged.id, 'mach', patch.mach);
+      setIfNonEmpty(merged.id, 'date', patch.date);
+      setIfNonEmpty(merged.id, 'registration', patch.registration);
+      setIfNonEmpty(merged.id, 'stdZulu', patch.stdZulu);
+      setIfNonEmpty(merged.id, 'stdLocal', patch.stdLocal);
+      setIfNonEmpty(merged.id, 'staZulu', patch.staZulu);
+      setIfNonEmpty(merged.id, 'staLocal', patch.staLocal);
 
-      const candidate = {
-        ...current,
-        id: { ...current.id, ...idPatch },
-        fuelAndWeights: { ...current.fuelAndWeights, ...fwPatch },
-        arrival: { ...current.arrival, ...arrPatch },
-        route: { ...current.route, ...routePatch },
-        navlog: { ...current.navlog, ...navlogPatch },
-        checklistAndPayload: { ...current.checklistAndPayload, ...cpPatch }
+      merged.id.origin = String(merged.id.origin || 'SBGR').toUpperCase();
+      merged.id.destination = String(merged.id.destination || 'SKBO').toUpperCase();
+      merged.id.registration = String(merged.id.registration || 'EC-ODP').toUpperCase();
+      merged.id.stdAirport = merged.id.origin;
+      merged.id.staAirport = merged.id.destination;
+      merged.id.planCodeLine = `8130-${nextKey}`;
+      merged.id.legCodeLine = `${merged.id.origin} - ${merged.id.destination}`;
+
+      const numPatch = (v, fb) => {
+        if (v === undefined || v === null || v === '') return fb;
+        const cleaned = String(v).replace(/\s*kg\s*/i, '').replace(/\./g, '').replace(',', '.').trim();
+        const n = Number(cleaned);
+        return Number.isFinite(n) && n >= 0 ? n : fb;
       };
 
-      if (patch.flightKey && String(patch.flightKey).trim()) {
-        candidate._proposedFlightKey = String(patch.flightKey).trim().toUpperCase();
-      }
-      if (Array.isArray(patch.ddlItems) && patch.ddlItems.length) {
-        candidate.ddlItems = patch.ddlItems;
-      }
-      if (Array.isArray(patch.dispatchNotes) && patch.dispatchNotes.length) {
-        candidate.dispatchNotes = patch.dispatchNotes;
-      }
-      if (Array.isArray(patch.escapeRoutes) && patch.escapeRoutes.length) {
-        candidate.escapeRoutes = patch.escapeRoutes;
-      }
+      const fwP = patch.fuelAndWeights || {};
+      merged.fuelAndWeights.payloadKg = numPatch(fwP.payloadKg ?? patch.payloadKg, merged.fuelAndWeights.payloadKg);
+      merged.fuelAndWeights.zfwKg = numPatch(fwP.zfwKg ?? patch.zfwKg, merged.fuelAndWeights.zfwKg);
+      merged.fuelAndWeights.zfwLimitKg = numPatch(fwP.zfwLimitKg ?? patch.zfwLimitKg, merged.fuelAndWeights.zfwLimitKg);
+      merged.fuelAndWeights.towKg = numPatch(fwP.towKg ?? patch.towKg, merged.fuelAndWeights.towKg);
+      merged.fuelAndWeights.towLimitKg = numPatch(fwP.towLimitKg ?? patch.towLimitKg, merged.fuelAndWeights.towLimitKg);
+      merged.fuelAndWeights.lawKg = numPatch(fwP.lawKg ?? patch.lawKg, merged.fuelAndWeights.lawKg);
+      merged.fuelAndWeights.lawLimitKg = numPatch(fwP.lawLimitKg ?? patch.lawLimitKg, merged.fuelAndWeights.lawLimitKg);
+      merged.fuelAndWeights.totalFuelKg = numPatch(fwP.totalFuelKg ?? patch.totalFuelKg, merged.fuelAndWeights.totalFuelKg);
+      merged.fuelAndWeights.alternateFuelKg = numPatch(fwP.alternateFuelKg ?? patch.alternateFuelKg, merged.fuelAndWeights.alternateFuelKg);
+      merged.fuelAndWeights.finalReserveFuelKg = numPatch(fwP.finalReserveFuelKg ?? patch.finalReserveFuelKg, merged.fuelAndWeights.finalReserveFuelKg);
 
-      return normalizeFlightRecord(candidate, candidate._proposedFlightKey || activeFlightKey);
+      const arrP = patch.arrival || {};
+      setIfNonEmpty(merged.arrival, 'destAirport', arrP.destAirport || patch.destAirport || merged.id.destination);
+      setIfNonEmpty(merged.arrival, 'altAirport', arrP.altAirport || patch.altAirport);
+      const tPatch = (v, fb) => {
+        if (v === undefined || v === null || v === '') return fb;
+        const cleaned = String(v).replace(/\s*t(on(eladas)?)?\s*/i, '').replace(',', '.').trim();
+        const n = Number(cleaned);
+        if (!Number.isFinite(n)) return fb;
+        return n > 100 ? Number((n / 1000).toFixed(1)) : Number(n.toFixed(1));
+      };
+      merged.arrival.destEstFuelTonnes = tPatch(arrP.destEstFuelTonnes ?? patch.destEstFuelTonnes, merged.arrival.destEstFuelTonnes);
+      merged.arrival.altEstFuelTonnes = tPatch(arrP.altEstFuelTonnes ?? patch.altEstFuelTonnes, merged.arrival.altEstFuelTonnes);
+
+      if (patch.route && typeof patch.route === 'object') {
+        for (const [k, v] of Object.entries(patch.route)) {
+          setIfNonEmpty(merged.route, k, v);
+        }
+      }
+      if (patch.navlog && typeof patch.navlog === 'object') {
+        for (const [k, v] of Object.entries(patch.navlog)) {
+          setIfNonEmpty(merged.navlog, k, v);
+        }
+      }
+      setIfNonEmpty(merged.navlog, 'toc', patch.toc);
+      setIfNonEmpty(merged.navlog, 'tocTemp', patch.tocTemp);
+      setIfNonEmpty(merged.navlog, 'preTodPoint', patch.preTodPoint);
+      setIfNonEmpty(merged.navlog, 'turbulencePoints', patch.turbulencePoints);
+
+      return normalizeFlightRecord(merged, nextKey);
     }
 
-    function populateEditableFlightForm(flightObj) {
-      const fl = normalizeFlightRecord(flightObj, flightObj?._proposedFlightKey || activeFlightKey);
-      document.getElementById('editFlFlightKey').value = fl._proposedFlightKey || activeFlightKey;
-      document.getElementById('editFlOrigin').value = fl.id.origin || '';
-      document.getElementById('editFlDest').value = fl.id.destination || '';
-      document.getElementById('editFlMach').value = fl.id.mach || '';
-      document.getElementById('editFlDate').value = fl.id.date || '';
-      document.getElementById('editFlReg').value = fl.id.registration || '';
-      document.getElementById('editFlStdZulu').value = fl.id.stdZulu || '';
-      document.getElementById('editFlStdLocal').value = fl.id.stdLocal || '';
-      document.getElementById('editFlStdCityUtc').value = fl.id.stdCityUtc || '';
-      document.getElementById('editFlStaZulu').value = fl.id.staZulu || '';
-      document.getElementById('editFlStaLocal').value = fl.id.staLocal || '';
-      document.getElementById('editFlStaCityUtc').value = fl.id.staCityUtc || '';
+    function populateEditableFlightForm(fl) {
+      const f = normalizeFlightRecord(fl, activeFlightKey);
+      document.getElementById('editFlFlightKey').value = f._targetFlightKey || activeFlightKey;
+      document.getElementById('editFlOrigin').value = f.id.origin || '';
+      document.getElementById('editFlDest').value = f.id.destination || '';
+      document.getElementById('editFlMach').value = f.id.mach || '';
+      document.getElementById('editFlDate').value = f.id.date || '';
+      document.getElementById('editFlReg').value = f.id.registration || '';
+      document.getElementById('editFlStdZulu').value = f.id.stdZulu || '';
+      document.getElementById('editFlStdLocal').value = f.id.stdLocal || '';
+      document.getElementById('editFlStdCityUtc').value = f.id.stdCityUtc || '';
+      document.getElementById('editFlStaZulu').value = f.id.staZulu || '';
+      document.getElementById('editFlStaLocal').value = f.id.staLocal || '';
+      document.getElementById('editFlStaCityUtc').value = f.id.staCityUtc || '';
 
-      document.getElementById('editFlPayload').value = fl.fuelAndWeights.payloadKg ?? '';
-      document.getElementById('editFlZfw').value = fl.fuelAndWeights.zfwKg ?? '';
-      document.getElementById('editFlZfwLim').value = fl.fuelAndWeights.zfwLimitKg ?? '';
-      document.getElementById('editFlTotalFuel').value = fl.fuelAndWeights.totalFuelKg ?? '';
-      document.getElementById('editFlTow').value = fl.fuelAndWeights.towKg ?? '';
-      document.getElementById('editFlTowLim').value = fl.fuelAndWeights.towLimitKg ?? '';
-      document.getElementById('editFlLaw').value = fl.fuelAndWeights.lawKg ?? '';
-      document.getElementById('editFlLawLim').value = fl.fuelAndWeights.lawLimitKg ?? '';
+      document.getElementById('editFlPayload').value = f.fuelAndWeights.payloadKg ?? '';
+      document.getElementById('editFlZfw').value = f.fuelAndWeights.zfwKg ?? '';
+      document.getElementById('editFlZfwLim').value = f.fuelAndWeights.zfwLimitKg ?? '';
+      document.getElementById('editFlTotalFuel').value = f.fuelAndWeights.totalFuelKg ?? '';
+      document.getElementById('editFlTow').value = f.fuelAndWeights.towKg ?? '';
+      document.getElementById('editFlTowLim').value = f.fuelAndWeights.towLimitKg ?? '';
+      document.getElementById('editFlLaw').value = f.fuelAndWeights.lawKg ?? '';
+      document.getElementById('editFlLawLim').value = f.fuelAndWeights.lawLimitKg ?? '';
 
-      document.getElementById('editFlDestApt').value = fl.arrival.destAirport || fl.id.destination || '';
-      document.getElementById('editFlDestFuelT').value = fl.arrival.destEstFuelTonnes ?? '';
-      document.getElementById('editFlAltApt').value = fl.arrival.altAirport || '';
-      document.getElementById('editFlAltFuelT').value = fl.arrival.altEstFuelTonnes ?? '';
+      document.getElementById('editFlDestApt').value = f.arrival.destAirport || f.id.destination || '';
+      document.getElementById('editFlDestFuelT').value = f.arrival.destEstFuelTonnes ?? '';
+      document.getElementById('editFlAltApt').value = f.arrival.altAirport || '';
+      document.getElementById('editFlAltFuelT').value = f.arrival.altEstFuelTonnes ?? '';
 
-      document.getElementById('editFlToc').value = fl.navlog.toc || '';
-      document.getElementById('editFlTocTemp').value = fl.navlog.tocTemp || '';
-      document.getElementById('editFlPreTod').value = fl.navlog.preTodPoint || '';
-      document.getElementById('editFlTurb').value = fl.navlog.turbulencePoints || '';
-      document.getElementById('editFlWaypoints').value = fl.route.waypoints || '';
+      document.getElementById('editFlToc').value = f.navlog.toc || '';
+      document.getElementById('editFlTocTemp').value = f.navlog.tocTemp || '';
+      document.getElementById('editFlPreTod').value = f.navlog.preTodPoint || '';
+      document.getElementById('editFlTurb').value = f.navlog.turbulencePoints || '';
+      document.getElementById('editFlWaypoints').value = f.route.waypoints || '';
     }
 
-    function readEditableFlightFormIntoObject(baseFlightObj) {
-      const base = normalizeFlightRecord(baseFlightObj || flightsData[activeFlightKey], activeFlightKey);
-      const proposedKey = document.getElementById('editFlFlightKey').value.trim().toUpperCase() || activeFlightKey;
-      const origin = document.getElementById('editFlOrigin').value.trim().toUpperCase() || base.id.origin;
-      const dest = document.getElementById('editFlDest').value.trim().toUpperCase() || base.id.destination;
+    function readEditableFlightFormIntoObject() {
+      const base = normalizeFlightRecord(pendingAIProposal?.data || flightsData[activeFlightKey], activeFlightKey);
+      const targetKey = String(document.getElementById('editFlFlightKey').value || activeFlightKey).trim().toUpperCase() || activeFlightKey;
+      const origin = String(document.getElementById('editFlOrigin').value || base.id.origin).trim().toUpperCase();
+      const dest = String(document.getElementById('editFlDest').value || base.id.destination).trim().toUpperCase();
+      const reg = String(document.getElementById('editFlReg').value || base.id.registration).trim().toUpperCase();
 
       const updated = {
         ...base,
-        _proposedFlightKey: proposedKey,
+        _targetFlightKey: targetKey,
         id: {
           ...base.id,
-          planCodeLine: `8130-${proposedKey}`,
+          planCodeLine: `8130-${targetKey}`,
+          legCodeLine: `${origin} - ${dest}`,
           origin,
           destination: dest,
-          mach: document.getElementById('editFlMach').value.trim() || base.id.mach,
-          date: document.getElementById('editFlDate').value.trim() || base.id.date,
-          registration: document.getElementById('editFlReg').value.trim().toUpperCase() || base.id.registration,
+          mach: document.getElementById('editFlMach').value.trim(),
+          date: document.getElementById('editFlDate').value.trim(),
+          registration: reg,
           stdAirport: origin,
           stdZulu: document.getElementById('editFlStdZulu').value.trim(),
           stdLocal: document.getElementById('editFlStdLocal').value.trim(),
@@ -3773,21 +4383,21 @@ Omite únicamente los campos que no aparezcan en la imagen, y aplica cualquier i
         },
         fuelAndWeights: {
           ...base.fuelAndWeights,
-          payloadKg: Number(document.getElementById('editFlPayload').value || base.fuelAndWeights.payloadKg),
-          zfwKg: Number(document.getElementById('editFlZfw').value || base.fuelAndWeights.zfwKg),
-          zfwLimitKg: Number(document.getElementById('editFlZfwLim').value || base.fuelAndWeights.zfwLimitKg),
-          totalFuelKg: Number(document.getElementById('editFlTotalFuel').value || base.fuelAndWeights.totalFuelKg),
-          towKg: Number(document.getElementById('editFlTow').value || base.fuelAndWeights.towKg),
-          towLimitKg: Number(document.getElementById('editFlTowLim').value || base.fuelAndWeights.towLimitKg),
-          lawKg: Number(document.getElementById('editFlLaw').value || base.fuelAndWeights.lawKg),
-          lawLimitKg: Number(document.getElementById('editFlLawLim').value || base.fuelAndWeights.lawLimitKg)
+          payloadKg: Number(document.getElementById('editFlPayload').value || 0),
+          zfwKg: Number(document.getElementById('editFlZfw').value || 0),
+          zfwLimitKg: Number(document.getElementById('editFlZfwLim').value || 0),
+          totalFuelKg: Number(document.getElementById('editFlTotalFuel').value || 0),
+          towKg: Number(document.getElementById('editFlTow').value || 0),
+          towLimitKg: Number(document.getElementById('editFlTowLim').value || 0),
+          lawKg: Number(document.getElementById('editFlLaw').value || 0),
+          lawLimitKg: Number(document.getElementById('editFlLawLim').value || 0)
         },
         arrival: {
           ...base.arrival,
-          destAirport: document.getElementById('editFlDestApt').value.trim().toUpperCase() || dest,
-          destEstFuelTonnes: Number(document.getElementById('editFlDestFuelT').value || base.arrival.destEstFuelTonnes),
-          altAirport: document.getElementById('editFlAltApt').value.trim().toUpperCase() || base.arrival.altAirport,
-          altEstFuelTonnes: Number(document.getElementById('editFlAltFuelT').value || base.arrival.altEstFuelTonnes)
+          destAirport: String(document.getElementById('editFlDestApt').value || dest).trim().toUpperCase(),
+          destEstFuelTonnes: Number(document.getElementById('editFlDestFuelT').value || 0),
+          altAirport: String(document.getElementById('editFlAltApt').value || '').trim().toUpperCase(),
+          altEstFuelTonnes: Number(document.getElementById('editFlAltFuelT').value || 0)
         },
         navlog: {
           ...base.navlog,
@@ -3802,95 +4412,79 @@ Omite únicamente los campos que no aparezcan en la imagen, y aplica cualquier i
         }
       };
 
-      return normalizeFlightRecord(updated, proposedKey);
+      return normalizeFlightRecord(updated, targetKey);
     }
 
-    function showAIValidationBox(payload) {
-      const target = document.getElementById('aiTargetSelect').value;
-      const formBox = document.getElementById('aiEditableFlightForm');
-      if (target === 'flight') {
-        formBox.classList.remove('hidden');
-        populateEditableFlightForm(payload);
-      } else {
-        formBox.classList.add('hidden');
+    function showAIValidationBox(proposalObj) {
+      const isFlight = pendingAIProposal?.target === 'flight';
+      const flightFormEl = document.getElementById('aiEditableFlightForm');
+      flightFormEl.classList.toggle('hidden', !isFlight);
+      if (isFlight) {
+        populateEditableFlightForm(proposalObj);
       }
-      document.getElementById('aiProposalPreview').value = JSON.stringify(payload, null, 2);
+      document.getElementById('aiProposalPreview').value = JSON.stringify(proposalObj, null, 2);
       document.getElementById('aiValidationBox').classList.remove('hidden');
     }
 
     function discardAIProposal() {
       pendingAIProposal = null;
       document.getElementById('aiValidationBox').classList.add('hidden');
-      document.getElementById('aiEditableFlightForm').classList.add('hidden');
+      document.getElementById('aiProposalPreview').value = '';
     }
 
     async function confirmAndApplyAIProposal() {
       if (!pendingAIProposal) return;
-      const target = document.getElementById('aiTargetSelect').value || pendingAIProposal.target;
-      let data = pendingAIProposal.data;
+      const target = pendingAIProposal.target;
+      let parsed = null;
 
-      const rawJsonBox = document.getElementById('aiProposalPreview');
-      if (rawJsonBox && rawJsonBox.value.trim()) {
+      if (target === 'flight') {
+        parsed = readEditableFlightFormIntoObject();
+      } else {
+        const rawJsonText = document.getElementById('aiProposalPreview').value;
         try {
-          const parsedBox = JSON.parse(rawJsonBox.value);
-          if (parsedBox && typeof parsedBox === 'object') {
-            data = parsedBox;
-          }
-        } catch {}
+          parsed = JSON.parse(rawJsonText);
+        } catch {
+          updateApiKeyStatusUI(true, 'Revisa el formato JSON antes de guardar.');
+          return;
+        }
       }
 
       if (target === 'flight') {
-        const formVisible = !document.getElementById('aiEditableFlightForm').classList.contains('hidden');
-        const finalFlight = formVisible
-          ? readEditableFlightFormIntoObject(data)
-          : normalizeFlightRecord(data, activeFlightKey);
-
-        const targetKey = finalFlight._proposedFlightKey || activeFlightKey;
-        delete finalFlight._proposedFlightKey;
-
-        flightsData[targetKey] = finalFlight;
-        activeFlightKey = targetKey;
+        const saveKey = parsed._targetFlightKey || activeFlightKey;
+        const cleanFlight = normalizeFlightRecord(parsed, saveKey);
+        delete cleanFlight._targetFlightKey;
+        flightsData[saveKey] = cleanFlight;
+        activeFlightKey = saveKey;
         syncFlightSelectOptions();
         renderFlight();
+        switchTab('flight');
       } else if (target === 'fleet') {
-        const rawReg = String(data.reg || '').trim().toUpperCase();
-        const ac = fleetData.find(item => item.reg.toUpperCase() === rawReg)
-          || fleetData.find(item => item.reg.toUpperCase() === String(selectedFleetReg || '').toUpperCase())
-          || fleetData[0];
-
-        if (ac && Array.isArray(data.certificates)) {
-          const mergedCerts = deduplicateCertificatesList(ac.certificates, data.certificates);
-          const finalCerts = ensureFleetHasBaseEquipment([{
-            ...ac,
-            certificates: mergedCerts
-          }])[0].certificates;
-
-          fleetData = fleetData.map(item =>
-            item.reg.toUpperCase() === ac.reg.toUpperCase()
-              ? {
-                  ...ac,
-                  ...(data.statusNote ? { statusNote: data.statusNote } : {}),
-                  certificates: finalCerts
-                }
-              : item
-          );
-          selectedFleetReg = ac.reg;
-          updatedAt = Date.now();
-          try {
-            localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(buildFullSnapshot()));
-          } catch {}
-          renderFleet();
+        const targetReg = String(parsed.reg || selectedFleetReg).toUpperCase();
+        const ac = fleetData.find(item => item.reg === targetReg);
+        if (ac && Array.isArray(parsed.certificates)) {
+          ac.certificates = deduplicateCertificatesList(ac.certificates, parsed.certificates);
+          ac.certificates = ensureFleetHasBaseEquipment([ac])[0].certificates;
+          selectedFleetReg = targetReg;
         }
+        renderFleet();
+        switchTab('fleet');
       } else if (target === 'airports') {
-        const incomingMap = data.airports && typeof data.airports === 'object'
-          ? data.airports
-          : (data.icao ? { [data.icao]: data } : null);
-        if (incomingMap) {
-          airportsData = applyDispatchAirportUpdates(airportsData, incomingMap, { keepExistingManualNotes: true });
-          const firstCode = Object.keys(incomingMap)[0];
-          if (firstCode) selectedAirportIcao = String(firstCode).toUpperCase();
-          renderAirports();
+        const sourceMap = parsed.airports && typeof parsed.airports === 'object'
+          ? parsed.airports
+          : { [selectedAirportIcao]: parsed };
+        airportsData = applyDispatchAirportUpdates(airportsData, sourceMap, {
+          keepExistingManualNotes: true,
+          keepExistingManualFields: true
+        });
+        const firstIcao = Object.keys(sourceMap)[0];
+        if (firstIcao && airportsData[firstIcao.toUpperCase()]) {
+          selectedAirportIcao = firstIcao.toUpperCase();
         }
+        renderAirports();
+        if (!document.getElementById('airportBriefingModal').classList.contains('hidden')) {
+          renderAirportBriefingModal();
+        }
+        switchTab('airports');
       }
 
       discardAIProposal();
@@ -3898,37 +4492,27 @@ Omite únicamente los campos que no aparezcan en la imagen, y aplica cualquier i
       await persistBothLocalAndFirebase();
     }
 
-    // ==================== INIT ====================
-    (async function init() {
-      const hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE));
-      updateApiKeyStatusUI(hasKey);
+    // ==================== INICIALIZACIÓN ====================
+    (async function initApp() {
       updateConnectivityUI();
-      updateStickyOffsets();
-
-      const loadedLocal = loadLocalState();
-      if (!loadedLocal) {
-        saveLocalState();
-      }
-
-      const savedTab = (() => { try { return localStorage.getItem('rtf_active_tab_v1'); } catch { return null; } })();
+      loadLocalState();
+      syncFlightSelectOptions();
       renderFlight();
       renderFleet();
       renderAirports();
       renderLimitations();
-      if (savedTab === 'fleet' || savedTab === 'airports' || savedTab === 'flight' || savedTab === 'limitations') {
-        switchTab(savedTab);
-      }
+
+      const savedTab = localStorage.getItem('rtf_active_tab_v1') || 'flight';
+      switchTab(savedTab);
       updateStickyOffsets();
 
       window.addEventListener('resize', updateStickyOffsets);
-      window.addEventListener('scroll', updateStickyOffsets, { passive: true });
       window.addEventListener('online', async () => {
         updateConnectivityUI();
         await syncNowWithFirebase();
       });
       window.addEventListener('offline', () => {
         updateConnectivityUI();
-        setSyncBadge('Sin conexión · Local', 'warn');
       });
 
       await pullStateFromFirebase(true);
