@@ -2615,7 +2615,7 @@ Incluye solo los campos y valores que aparezcan claramente en la imagen. ${extra
           if (s.includes('arc') || s.includes('aeronavegabilidad') && (s.includes('revision') || s.includes('review'))) {
             return 'Revisión de Aeronavegabilidad (ARC)';
           }
-          if (s === 'certificado de aeronavegabilidad' || s.includes('airworthiness') && !s.includes('review') && !s.includes('arc')) {
+          if (s === 'certificado de aeronavegabilidad' || (s.includes('aeronavegabilidad') || s.includes('airworthiness')) && !s.includes('review') && !s.includes('arc')) {
             return 'Certificado de Aeronavegabilidad';
           }
           if (s.includes('matricula') || s.includes('registration')) {
@@ -2645,7 +2645,7 @@ Incluye solo los campos y valores que aparezcan claramente en la imagen. ${extra
         const normalizeCertValue = (rawVal) => {
           const v = String(rawVal || '').trim();
           if (!v) return '';
-          if (/^ilimitad[oa]?$/i.test(v) || /^unlimited$/i.test(v)) return 'Ilimitado';
+          if (/^ilimitad[oa]?(\s*\/\s*unlimited)?$/i.test(v) || /^unlimited$/i.test(v)) return 'Ilimitado';
           const mSlash = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/);
           if (mSlash) {
             return `${mSlash[1].padStart(2, '0')}-${mSlash[2].padStart(2, '0')}-${mSlash[3]}`;
@@ -2663,21 +2663,47 @@ Incluye solo los campos y valores que aparezcan claramente en la imagen. ${extra
           || fleetData[0];
 
         if (ac && Array.isArray(data.certificates)) {
+          ac.certificates = ac.certificates.map(c => ({ ...c }));
           for (const upd of data.certificates) {
             if (!upd || !upd.name) continue;
             const canonicalName = normalizeCertName(upd.name);
             const normalizedVal = normalizeCertValue(upd.value);
-            const existing = ac.certificates.find(c =>
-              c.name.toLowerCase() === canonicalName.toLowerCase() ||
-              c.name.toLowerCase() === String(upd.name).trim().toLowerCase()
-            );
-            if (existing) {
-              if (normalizedVal) existing.value = normalizedVal;
+            if (!normalizedVal) continue;
+
+            const matchingIndices = [];
+            ac.certificates.forEach((c, idx) => {
+              const cNorm = normalizeCertName(c.name).toLowerCase();
+              const cRaw = String(c.name || '').trim().toLowerCase();
+              const uRaw = String(upd.name || '').trim().toLowerCase();
+              if ((canonicalName && cNorm === canonicalName.toLowerCase()) || cRaw === uRaw) {
+                matchingIndices.push(idx);
+              }
+            });
+
+            if (matchingIndices.length > 0) {
+              for (const idx of matchingIndices) {
+                ac.certificates[idx] = {
+                  ...ac.certificates[idx],
+                  value: normalizedVal
+                };
+              }
             } else {
-              ac.certificates.push({ name: canonicalName || String(upd.name).trim(), value: normalizedVal || '31-12-2026' });
+              ac.certificates.push({
+                name: canonicalName || String(upd.name).trim(),
+                value: normalizedVal
+              });
             }
           }
+          fleetData = fleetData.map(item =>
+            item.reg.toUpperCase() === ac.reg.toUpperCase()
+              ? { ...ac, certificates: ac.certificates.map(c => ({ ...c })) }
+              : item
+          );
           selectedFleetReg = ac.reg;
+          updatedAt = Date.now();
+          try {
+            localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(buildFullSnapshot()));
+          } catch {}
           renderFleet();
         }
       } else if (target === 'airports') {
