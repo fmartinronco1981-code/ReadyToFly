@@ -284,7 +284,7 @@
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Categoría</label>
-          <input id="newAptCat" type="text" placeholder="Ej: Bravo 4, Bravo 2, B2" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
+          <input id="newAptCat" type="text" placeholder="Ej: B4 (A330-200 / A330-300)" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-sky-500" />
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Horas Operativas</label>
@@ -318,13 +318,17 @@
         <button onclick="closeAirportNotesModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
 
-      <div class="flex justify-end">
-        <button onclick="toggleNewNoteForm()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button type="button" onclick="toggleEditMode()" id="btnToggleEditNotes" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition">
+          Modificar
+        </button>
+        <button type="button" onclick="toggleNewNoteForm()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
           Añadir
         </button>
       </div>
 
       <div id="newNoteFormBox" class="hidden bg-slatebg border border-emerald-500/30 rounded-xl p-3.5 space-y-3 text-xs">
+        <div id="noteFormModeBadge" class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Nueva nota</div>
         <div>
           <label class="block font-semibold text-emerald-300 mb-1">Título</label>
           <input id="noteTitleInput" type="text" placeholder="Título de la nota..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400" />
@@ -334,10 +338,10 @@
           <textarea id="noteBodyInput" rows="3" placeholder="Escribe la nota operativa..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-400"></textarea>
         </div>
         <div class="flex justify-end gap-2">
-          <button onclick="toggleNewNoteForm(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+          <button type="button" onclick="cancelNoteForm()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
             Cancelar
           </button>
-          <button onclick="saveAirportNote()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+          <button type="button" onclick="saveAirportNote()" id="btnSaveNoteSubmit" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
             Guardar Nota
           </button>
         </div>
@@ -617,7 +621,7 @@
             opHours: 'H24 (restricciones nocturnas/franjas RWY 14/32 según horario Z)'
           },
           {
-            role: 'ALT 1',
+            role: 'Alternativo 1',
             icao: 'SKCL',
             name: 'Cali / Alfonso Bonilla Aragón',
             category: 'Bravo 2',
@@ -627,18 +631,19 @@
             opHours: 'H24'
           },
           {
-            role: 'ALT en ruta',
+            role: 'En Ruta (ETP/ENRALT)',
             icao: 'SBCY · SBPV · SPQT',
             name: 'Cuiabá · Porto Velho · Iquitos',
             category: 'B2',
             runways: [
-              'Runway 17/35 (SBCY) — PCR 222.881 kg',
+              'Runway 17/35 (SBCY) — A332 PCR 222.881 kg',
               'Runway 01/19 (SBPV) — PCR MTOW',
-              'Runway 06/24 (SPQT) — PCR 224.456 kg'
+              'Runway 06/24 (SPQT) — A332 PCR 224.456 kg'
             ],
             opHours: 'H24 (SBCY Cat 7 1300-2359Z; ver notas OP-405A)'
           }
         ],
+        operationsManualRef: 'OM-A Cap. 8 / OM-B Aeródromos — Categoría y procedimientos de pista aplicables',
         dispatchNotes: [
           'MFOD planificado: 10.000 kg · TAXI out W26-27 SBGR: 800 kg · RWY 10L MTOW 235T.',
           'BOG stand: esperar marshaller y wingwalkers antes de entrar; atención a interferencias GPS / láser.',
@@ -1264,18 +1269,10 @@
       `).join('');
 
       const opsRows = Array.isArray(f.opsEngineerData) ? f.opsEngineerData : [];
+      const omText = f.operationsManualRef || 'OM-A Cap. 8 / OM-B Aeródromos';
       document.getElementById('secOpsEngData').innerHTML = `
         <div class="space-y-3">
           ${opsRows.map(row => {
-            const roleLabel = String(row.role || '')
-              .replace(/^Alternativo\s*1$/i, 'ALT 1')
-              .replace(/^Alternativo\s*2$/i, 'ALT 2')
-              .replace(/^En Ruta.*$/i, 'ALT en ruta');
-            const cleanCat = String(row.category || '')
-              .replace(/\s*\(A330-200\s*\/\s*A330-300\)/gi, '')
-              .replace(/A330-200\s*\/\s*A330-300/gi, '')
-              .replace(/A330-200|A330-300/gi, '')
-              .trim();
             const rwys = Array.isArray(row.runways)
               ? row.runways
               : String(row.runways || '').split('·').map(s => s.trim()).filter(Boolean);
@@ -1283,14 +1280,14 @@
               <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-2.5">
                 <div class="flex items-start justify-between gap-2 border-b border-slate-800/80 pb-2">
                   <div class="min-w-0">
-                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${roleLabel}</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">${row.role || ''}</div>
                     <div class="flex flex-wrap items-baseline gap-2 mt-0.5">
                       <span class="font-mono text-sm font-extrabold text-sky-400">${row.icao || ''}</span>
                       ${row.name ? `<span class="text-sm font-bold text-white">${row.name}</span>` : ''}
                     </div>
                   </div>
                   <span class="shrink-0 rounded-lg border border-sky-500/35 bg-sky-500/15 px-3 py-1 font-mono text-xs font-extrabold text-sky-300">
-                    ${cleanCat}
+                    ${row.category || ''}
                   </span>
                 </div>
 
@@ -1310,6 +1307,11 @@
               </div>
             `;
           }).join('')}
+
+          <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Operations Manual</div>
+            <div class="mt-1 font-mono text-xs text-amber-100">${omText}</div>
+          </div>
         </div>
       `;
 
@@ -1589,12 +1591,19 @@
       listEl.innerHTML = codes.map(icao => {
         const apt = airportsData[icao];
         const active = icao === selectedAirportIcao;
-        const notesCount = Array.isArray(apt.manualNotes) ? apt.manualNotes.length : 0;
+        const notes = Array.isArray(apt.manualNotes) ? apt.manualNotes : [];
+        const notesCount = notes.length;
+        const singleNoteId = notesCount === 1 ? (notes[0]?.id || '') : '';
+        const notesBtnClick = notesCount === 1
+          ? `event.stopPropagation(); openAirportNotesModal('${icao}', '${singleNoteId}')`
+          : `event.stopPropagation(); openAirportNotesModal('${icao}')`;
         return `
-          <button
-            type="button"
+          <div
+            role="button"
+            tabindex="0"
             onclick="selectAirport('${icao}')"
-            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left transition border ${
+            onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectAirport('${icao}');}"
+            class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left transition border cursor-pointer ${
               active
                 ? 'bg-sky-600/20 border-sky-500/50 text-white'
                 : 'bg-slatebg/70 border-slate-800/80 text-slate-300 hover:bg-panel2'
@@ -1605,12 +1614,16 @@
               <div class="text-[11px] text-slate-400">${apt.elevation || 'Elev. —'}</div>
             </div>
             <div class="flex items-center gap-2">
-              <span class="text-[11px] px-2 py-0.5 rounded-full bg-panel border border-slate-700 text-slate-300">
+              <button
+                type="button"
+                onclick="${notesBtnClick}"
+                class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 transition"
+              >
                 ${notesCount} notas
-              </span>
+              </button>
               <span class="text-xs text-slate-400">›</span>
             </div>
-          </button>
+          </div>
         `;
       }).join('');
 
@@ -1707,30 +1720,122 @@
       await persistBothLocalAndFirebase();
     }
 
-    function openAirportNotesModal(icao) {
+    let notesEditMode = false;
+    let editingNoteId = null;
+    let highlightedNoteId = null;
+
+    function syncEditModeButtonUI() {
+      const btn = document.getElementById('btnToggleEditNotes');
+      if (!btn) return;
+      if (notesEditMode) {
+        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500 text-slate-950 border border-amber-400 transition';
+        btn.textContent = 'Listo';
+      } else {
+        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 transition';
+        btn.textContent = 'Modificar';
+      }
+    }
+
+    function openAirportNotesModal(icao, focusNoteId = null) {
       selectedAirportIcao = icao || selectedAirportIcao;
-      document.getElementById('notesModalTitle').textContent = `Notas · ${selectedAirportIcao}`;
-      toggleNewNoteForm(false);
-      renderAirportNotesList();
+      const apt = airportsData[selectedAirportIcao];
+      const notes = Array.isArray(apt?.manualNotes) ? apt.manualNotes : [];
+      const targetNote = focusNoteId
+        ? notes.find(n => String(n.id) === String(focusNoteId))
+        : (notes.length === 1 ? notes[0] : null);
+
+      highlightedNoteId = targetNote ? targetNote.id : null;
+      notesEditMode = false;
+      editingNoteId = null;
+      syncEditModeButtonUI();
+
+      document.getElementById('notesModalTitle').textContent = targetNote
+        ? `Nota · ${selectedAirportIcao} — ${targetNote.title || 'Nota'}`
+        : `Notas · ${selectedAirportIcao} (${notes.length})`;
+      document.getElementById('newNoteFormBox').classList.add('hidden');
+      renderAirportNotesList(highlightedNoteId);
       document.getElementById('airportNotesModal').classList.remove('hidden');
     }
 
     function closeAirportNotesModal() {
+      notesEditMode = false;
+      editingNoteId = null;
+      highlightedNoteId = null;
+      document.getElementById('newNoteFormBox').classList.add('hidden');
       document.getElementById('airportNotesModal').classList.add('hidden');
+    }
+
+    function toggleEditMode() {
+      notesEditMode = !notesEditMode;
+      if (!notesEditMode && editingNoteId) {
+        editingNoteId = null;
+        document.getElementById('newNoteFormBox').classList.add('hidden');
+      }
+      syncEditModeButtonUI();
+      renderAirportNotesList(highlightedNoteId);
     }
 
     function toggleNewNoteForm(forceState = null) {
       const box = document.getElementById('newNoteFormBox');
       const nextHidden = forceState === null ? !box.classList.contains('hidden') : !forceState;
+      editingNoteId = null;
       box.classList.toggle('hidden', nextHidden);
       if (!nextHidden) {
+        document.getElementById('noteFormModeBadge').textContent = 'Nueva nota';
+        document.getElementById('btnSaveNoteSubmit').textContent = 'Guardar Nota';
         document.getElementById('noteTitleInput').value = '';
         document.getElementById('noteBodyInput').value = '';
         document.getElementById('noteTitleInput').focus();
       }
     }
 
-    function renderAirportNotesList() {
+    function startEditNote(noteId) {
+      const apt = airportsData[selectedAirportIcao];
+      const notes = Array.isArray(apt?.manualNotes) ? apt.manualNotes : [];
+      const note = notes.find(n => String(n.id) === String(noteId));
+      if (!note) return;
+
+      notesEditMode = true;
+      syncEditModeButtonUI();
+      editingNoteId = note.id;
+
+      const box = document.getElementById('newNoteFormBox');
+      box.classList.remove('hidden');
+      document.getElementById('noteFormModeBadge').textContent = 'Modificando nota';
+      document.getElementById('btnSaveNoteSubmit').textContent = 'Guardar Cambios';
+      document.getElementById('noteTitleInput').value = note.title || '';
+      document.getElementById('noteBodyInput').value = note.text || '';
+      document.getElementById('noteTitleInput').focus();
+      renderAirportNotesList(note.id);
+    }
+
+    function cancelNoteForm() {
+      editingNoteId = null;
+      document.getElementById('newNoteFormBox').classList.add('hidden');
+      renderAirportNotesList(highlightedNoteId);
+    }
+
+    async function deleteAirportNote(noteId) {
+      const apt = airportsData[selectedAirportIcao];
+      if (!apt || !Array.isArray(apt.manualNotes)) return;
+
+      apt.manualNotes = apt.manualNotes.filter(n => String(n.id) !== String(noteId));
+      if (String(editingNoteId) === String(noteId)) {
+        editingNoteId = null;
+        document.getElementById('newNoteFormBox').classList.add('hidden');
+      }
+      if (String(highlightedNoteId) === String(noteId)) {
+        highlightedNoteId = null;
+      }
+
+      const remaining = apt.manualNotes.length;
+      document.getElementById('notesModalTitle').textContent = `Notas · ${selectedAirportIcao} (${remaining})`;
+      renderAirportNotesList(highlightedNoteId);
+      renderAirports();
+      await persistBothLocalAndFirebase();
+    }
+
+    function renderAirportNotesList(highlightNoteId = null) {
       const listEl = document.getElementById('airportNotesList');
       const apt = airportsData[selectedAirportIcao];
       const notes = Array.isArray(apt?.manualNotes) ? apt.manualNotes : [];
@@ -1744,15 +1849,48 @@
         return;
       }
 
-      listEl.innerHTML = notes.map(n => `
-        <div class="bg-slatebg border border-slate-800 rounded-xl p-3.5 space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <div class="text-sm font-bold text-white">${n.title}</div>
-            ${n.dateLabel ? `<span class="text-[11px] text-slate-400">${n.dateLabel}</span>` : ''}
+      const orderedNotes = highlightNoteId
+        ? [
+            ...notes.filter(n => String(n.id) === String(highlightNoteId)),
+            ...notes.filter(n => String(n.id) !== String(highlightNoteId))
+          ]
+        : notes;
+
+      listEl.innerHTML = orderedNotes.map(n => {
+        const isHighlighted = highlightNoteId && String(n.id) === String(highlightNoteId);
+        const isEditingThis = editingNoteId && String(n.id) === String(editingNoteId);
+        return `
+          <div class="bg-slatebg border ${
+            isEditingThis
+              ? 'border-amber-400 ring-1 ring-amber-400/40'
+              : (isHighlighted ? 'border-emerald-400/60 ring-1 ring-emerald-400/30' : 'border-slate-800')
+          } rounded-xl p-3.5 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-sm font-bold text-white">${n.title}</div>
+              <div class="flex items-center gap-2 shrink-0">
+                ${n.dateLabel ? `<span class="text-[11px] text-slate-400">${n.dateLabel}</span>` : ''}
+                ${notesEditMode ? `
+                  <button
+                    type="button"
+                    onclick="startEditNote('${n.id}')"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-600/25 hover:bg-sky-600/40 text-sky-300 border border-sky-500/40 transition"
+                  >
+                    Cambiar
+                  </button>
+                  <button
+                    type="button"
+                    onclick="deleteAirportNote('${n.id}')"
+                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600/25 hover:bg-rose-600/40 text-rose-300 border border-rose-500/40 transition"
+                  >
+                    Borrar
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+            <p class="text-xs text-slate-200 whitespace-pre-wrap">${n.text}</p>
           </div>
-          <p class="text-xs text-slate-200 whitespace-pre-wrap">${n.text}</p>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     async function saveAirportNote() {
@@ -1764,16 +1902,28 @@
       if (!apt) return;
       if (!Array.isArray(apt.manualNotes)) apt.manualNotes = [];
 
-      apt.manualNotes.unshift({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        title: title || 'Nota',
-        text,
-        source: 'manual',
-        dateLabel: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
-      });
+      const nowDateLabel = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-      toggleNewNoteForm(false);
-      renderAirportNotesList();
+      if (editingNoteId) {
+        const target = apt.manualNotes.find(n => String(n.id) === String(editingNoteId));
+        if (target) {
+          target.title = title || 'Nota';
+          target.text = text;
+          target.dateLabel = nowDateLabel;
+        }
+        editingNoteId = null;
+      } else {
+        apt.manualNotes.unshift({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          title: title || 'Nota',
+          text,
+          source: 'manual',
+          dateLabel: nowDateLabel
+        });
+      }
+
+      document.getElementById('newNoteFormBox').classList.add('hidden');
+      renderAirportNotesList(highlightedNoteId);
       renderAirports();
       await persistBothLocalAndFirebase();
     }
@@ -1853,7 +2003,7 @@
       if (target === 'fleet') {
         prompt = `Extrae de esta imagen los datos de aeronave o certificados/equipos (matrícula, nombre del certificado o equipo como Desfibrilador/Chalecos, fecha DD-MM-YYYY o "Ilimitado"). Responde SOLO JSON válido con estructura {"reg": "EC-...", "certificates": [{"name": "...", "value": "..."}]}. Nota extra: ${extraNote}`;
       } else if (target === 'airports') {
-        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category limpia tipo Bravo 2 / Bravo 4 / B2 sin modelo de avión, opHours, runways, opsAlerts). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}. Nota extra: ${extraNote}`;
+        prompt = `Extrae de esta imagen datos operativos de aeropuertos (icao, elevation, category, opHours, runways, opsAlerts). No generes notas manuales. Responde SOLO JSON válido con estructura {"airports": {"ICAO": {"icao": "ICAO", "elevation": "", "category": "", "opHours": "", "runways": "", "opsAlerts": ""}}}. Nota extra: ${extraNote}`;
       } else {
         prompt = `Extrae de esta imagen datos de plan de vuelo/dispatch (origen, destino, elevación en ft, combustibles en kg y tiempos, pesos y limitaciones en kg, horas Z y locales, ruta, navlog, llegada en toneladas, payload/checklist, o datos de ops engineer). Responde SOLO JSON válido con los campos detectados. Nota extra: ${extraNote}`;
       }
