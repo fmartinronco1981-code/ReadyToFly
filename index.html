@@ -475,13 +475,13 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL: IA FOTO & REVISIÓN/EDICIÓN DE PLAN DE VUELO ==================== -->
-  <div id="aiModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-panel border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-5 space-y-4">
+  <!-- ==================== MODAL: IA FOTO & REVISIÓN/EDICIÓN EN TEXTO LIMPIO ==================== -->
+  <div id="aiModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-panel border border-slate-700 rounded-2xl w-full max-w-5xl max-h-[95vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
-          <h3 class="text-base font-bold text-white">IA Foto · Extractor y Editor</h3>
-          <p class="text-[11px] text-slate-400">Adjunta una o varias fotos, revisa/modifica los campos extraídos y guarda en local y Firebase.</p>
+          <h3 class="text-base sm:text-lg font-bold text-white">IA Foto · Extractor y Editor de Texto</h3>
+          <p class="text-xs text-slate-400">Toma o elige fotos para complementar, edita directamente el texto que saldrá en pantalla y guarda en local + Firebase.</p>
         </div>
         <button type="button" onclick="closeAIModal()" class="text-slate-400 hover:text-white text-lg px-2">✕</button>
       </div>
@@ -508,7 +508,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold text-slate-300 mb-1">Destino de actualización</label>
-          <select id="aiTargetSelect" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+          <select id="aiTargetSelect" onchange="onAITargetChanged()" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2.5 text-xs sm:text-sm text-white">
             <option value="flight">Plan de Vuelo activo (OFP / Navlog / Pesos / Llegada)</option>
             <option value="fleet">Flota (Certificados / Equipos de aeronave)</option>
             <option value="airports">Aeropuertos · Briefing (Foto / "Fotocopia")</option>
@@ -529,12 +529,12 @@
           </div>
           <input id="aiCameraInput" type="file" accept="image/*" capture="environment" onchange="handlePhotoSelected(event)" class="hidden" />
           <input id="aiFileInput" type="file" accept="image/*" onchange="handlePhotoSelected(event)" class="hidden" />
-          <p id="cameraStatusMsg" class="text-[11px] text-slate-400 mt-1">Tomar foto abre la cámara; Elegir foto abre tus imágenes. Puedes añadir varias fotos acumulando datos.</p>
+          <p id="cameraStatusMsg" class="text-[11px] text-slate-400 mt-1">Tomar foto abre la cámara; Elegir foto abre tus imágenes. Puedes subir otra foto para ir complementando los campos.</p>
         </div>
       </div>
 
       <div id="aiPhotoPreviewWrap" class="hidden">
-        <img id="aiPhotoPreview" alt="Vista previa" class="max-h-48 rounded-xl border border-slate-800 object-contain bg-slatebg mx-auto" />
+        <img id="aiPhotoPreview" alt="Vista previa" class="max-h-52 rounded-xl border border-slate-800 object-contain bg-slatebg mx-auto" />
       </div>
 
       <div>
@@ -542,7 +542,7 @@
         <input id="aiExtraNote" type="text" placeholder="Ej: Añade al briefing de SKBO, corrige altitud o extrae runway / RED / ACC / EO ACC..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
       </div>
 
-      <div class="flex justify-end gap-2 pt-1">
+      <div class="flex flex-wrap justify-end gap-2 pt-1">
         <button type="button" onclick="cancelGeminiVisionExtraction()" id="btnCancelAI" class="hidden px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600/20 hover:bg-rose-600/35 text-rose-200 border border-rose-500/40 transition">
           Cancelar análisis
         </button>
@@ -551,167 +551,241 @@
         </button>
       </div>
 
-      <!-- Mandatory Validation / Editable Review Box -->
-      <div id="aiValidationBox" class="hidden bg-slatebg border border-emerald-500/40 rounded-xl p-4 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-300">
-            Revisión y Modificación Antes de Guardar (Local + Firebase)
+      <!-- Mandatory Validation / Editable Clean Text Review Box -->
+      <div id="aiValidationBox" class="hidden bg-slatebg border border-emerald-500/40 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <h4 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-emerald-300">
+            Revisión y Edición Directa Antes de Guardar (Local + Firebase)
           </h4>
-          <span class="text-[11px] text-slate-400">Edita cualquier campo o sube otra foto para complementar</span>
+          <span class="text-[11px] text-slate-400">Edita el texto final o sube otra foto para complementar</span>
         </div>
 
-        <div id="aiEditableFlightForm" class="hidden space-y-3 text-xs">
-          <div class="border-t border-slate-800 pt-2">
-            <div class="font-bold text-sky-300 uppercase text-[11px] mb-2">Identificación y Horarios</div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <!-- 1. EDITOR EN TEXTO LIMPIO PARA FLIGHTS -->
+        <div id="aiEditableFlightForm" class="hidden space-y-4 text-xs sm:text-sm">
+          <div class="space-y-2.5">
+            <div class="font-bold text-sky-300 uppercase text-xs tracking-wider">Identificación y Horarios</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label class="block text-slate-400 mb-1">Indicativo / Plan (Ej: ARE4908)</label>
-                <input id="editFlFlightKey" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Indicativo / Plan</label>
+                <input id="editFlFlightKey" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Origen (ICAO)</label>
-                <input id="editFlOrigin" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white uppercase font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Origen (ICAO)</label>
+                <input id="editFlOrigin" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Destino (ICAO)</label>
-                <input id="editFlDest" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white uppercase font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Destino (ICAO)</label>
+                <input id="editFlDest" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">MAC (Mach)</label>
-                <input id="editFlMach" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">MAC (Mach)</label>
+                <input id="editFlMach" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Fecha</label>
-                <input id="editFlDate" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Fecha</label>
+                <input id="editFlDate" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Matrícula</label>
-                <input id="editFlReg" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white uppercase font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Matrícula</label>
+                <input id="editFlReg" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Origen: Hora Zulú</label>
-                <input id="editFlStdZulu" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Origen: Hora Zulú</label>
+                <input id="editFlStdZulu" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Origen: Hora Local</label>
-                <input id="editFlStdLocal" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Origen: Hora Local</label>
+                <input id="editFlStdLocal" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Origen UTC / Ciudad</label>
-                <input id="editFlStdCityUtc" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                <label class="block text-slate-400 text-xs mb-1">Origen UTC / Ciudad</label>
+                <input id="editFlStdCityUtc" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Destino: Hora Zulú</label>
-                <input id="editFlStaZulu" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Destino: Hora Zulú</label>
+                <input id="editFlStaZulu" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Destino: Hora Local</label>
-                <input id="editFlStaLocal" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Destino: Hora Local</label>
+                <input id="editFlStaLocal" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Destino UTC / Ciudad</label>
-                <input id="editFlStaCityUtc" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
-              </div>
-            </div>
-          </div>
-
-          <div class="border-t border-slate-800 pt-2">
-            <div class="font-bold text-sky-300 uppercase text-[11px] mb-2">Pesos y Límites (kg)</div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              <div>
-                <label class="block text-slate-400 mb-1">Payload (kg)</label>
-                <input id="editFlPayload" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">ZFW (kg)</label>
-                <input id="editFlZfw" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">Límite ZFW (kg)</label>
-                <input id="editFlZfwLim" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">Total Fuel (kg)</label>
-                <input id="editFlTotalFuel" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">TOW (kg)</label>
-                <input id="editFlTow" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">Límite TOW (kg)</label>
-                <input id="editFlTowLim" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">LAW (kg)</label>
-                <input id="editFlLaw" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
-              </div>
-              <div>
-                <label class="block text-slate-400 mb-1">Límite LAW (kg)</label>
-                <input id="editFlLawLim" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
+                <label class="block text-slate-400 text-xs mb-1">Destino UTC / Ciudad</label>
+                <input id="editFlStaCityUtc" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
               </div>
             </div>
           </div>
 
-          <div class="border-t border-slate-800 pt-2">
-            <div class="font-bold text-emerald-300 uppercase text-[11px] mb-2">Llegada: Combustible Estimado en Toneladas (t)</div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="border-t border-slate-800 pt-3 space-y-2.5">
+            <div class="font-bold text-sky-300 uppercase text-xs tracking-wider">Pesos y Límites (kg)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
-                <label class="block text-slate-400 mb-1">Aeropuerto Destino</label>
-                <input id="editFlDestApt" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white uppercase font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Payload (kg)</label>
+                <input id="editFlPayload" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Est. Fuel Destino (t)</label>
-                <input id="editFlDestFuelT" type="number" step="0.1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
+                <label class="block text-slate-400 text-xs mb-1">ZFW (kg)</label>
+                <input id="editFlZfw" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Aeropuerto Alternativo</label>
-                <input id="editFlAltApt" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white uppercase font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Límite ZFW (kg)</label>
+                <input id="editFlZfwLim" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Est. Fuel Alternativo (t)</label>
-                <input id="editFlAltFuelT" type="number" step="0.1" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" />
+                <label class="block text-slate-400 text-xs mb-1">Total Fuel (kg)</label>
+                <input id="editFlTotalFuel" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">TOW (kg)</label>
+                <input id="editFlTow" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">Límite TOW (kg)</label>
+                <input id="editFlTowLim" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">LAW (kg)</label>
+                <input id="editFlLaw" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">Límite LAW (kg)</label>
+                <input id="editFlLawLim" type="number" step="1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
               </div>
             </div>
           </div>
 
-          <div class="border-t border-slate-800 pt-2">
-            <div class="font-bold text-sky-300 uppercase text-[11px] mb-2">Navlog y Ruta</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="border-t border-slate-800 pt-3 space-y-2.5">
+            <div class="font-bold text-emerald-300 uppercase text-xs tracking-wider">Llegada: Combustible Estimado en Toneladas (t)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
-                <label class="block text-slate-400 mb-1">Top of Climb (TOC)</label>
-                <input id="editFlToc" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                <label class="block text-slate-400 text-xs mb-1">Aeropuerto Destino</label>
+                <input id="editFlDestApt" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Temperatura en TOC</label>
-                <input id="editFlTocTemp" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                <label class="block text-slate-400 text-xs mb-1">Est. Fuel Destino (t)</label>
+                <input id="editFlDestFuelT" type="number" step="0.1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Punto Previo al Top of Descent (TOD)</label>
-                <input id="editFlPreTod" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                <label class="block text-slate-400 text-xs mb-1">Aeropuerto Alternativo</label>
+                <input id="editFlAltApt" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase font-mono" />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Puntos con Turbulencia</label>
-                <input id="editFlTurb" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white" />
+                <label class="block text-slate-400 text-xs mb-1">Est. Fuel Alternativo (t)</label>
+                <input id="editFlAltFuelT" type="number" step="0.1" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white tabular-nums" />
+              </div>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-3 space-y-2.5">
+            <div class="font-bold text-sky-300 uppercase text-xs tracking-wider">Navlog, Ruta y Avisos</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">Top of Climb (TOC)</label>
+                <input id="editFlToc" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">Temperatura en TOC</label>
+                <input id="editFlTocTemp" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">Punto Previo al Top of Descent (TOD)</label>
+                <input id="editFlPreTod" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+              </div>
+              <div>
+                <label class="block text-slate-400 text-xs mb-1">Puntos con Turbulencia</label>
+                <input id="editFlTurb" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-slate-400 mb-1">Waypoints / Ruta</label>
-                <input id="editFlWaypoints" type="text" class="w-full bg-panel2 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+                <label class="block text-slate-400 text-xs mb-1">Waypoints / Ruta</label>
+                <input id="editFlWaypoints" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-slate-400 text-xs mb-1">Avisos del Despacho (una línea por aviso)</label>
+                <textarea id="editFlDispatchNotes" rows="3" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white"></textarea>
               </div>
             </div>
           </div>
         </div>
 
-        <details class="bg-panel rounded-lg border border-slate-800 p-2.5">
-          <summary class="text-[11px] font-semibold text-slate-400 cursor-pointer select-none">Ver / Editar JSON bruto extraído</summary>
-          <textarea id="aiProposalPreview" rows="6" class="mt-2 w-full text-xs font-mono bg-slatebg p-2.5 rounded-lg border border-slate-800 text-slate-200 focus:outline-none focus:border-emerald-400"></textarea>
+        <!-- 2. EDITOR EN TEXTO LIMPIO PARA AIRPORTS / BRIEFING -->
+        <div id="aiEditableAirportForm" class="hidden space-y-4 text-xs sm:text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">ICAO Aeropuerto</label>
+              <input id="editAptCode" type="text" maxlength="4" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase font-mono font-bold" />
+            </div>
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Elevación</label>
+              <input id="editAptElevation" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Categoría</label>
+              <input id="editAptCategory" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Horas Operativas</label>
+              <input id="editAptOpHours" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-slate-400 text-xs mb-1">Pistas</label>
+              <input id="editAptRunwaysText" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white" />
+            </div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-3 space-y-3">
+            <div class="font-bold text-sky-300 uppercase text-xs tracking-wider">Briefing · Altitudes de Pista (una línea por fila: RWY | SID | THR RED | ACC | EO ACC)</div>
+            <textarea id="editAptRwyAltLines" rows="5" placeholder="RWY 14L | VAPO4R | 9900 | 11000 | 10200" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono text-xs"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Restricciones de Pista (una línea por punto)</label>
+              <textarea id="editAptRestrictionsLines" rows="4" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Avisos / Warnings (una línea por punto)</label>
+              <textarea id="editAptWarningsLines" rows="4" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Requisitos Tripulación (una línea por punto)</label>
+              <textarea id="editAptCrewLines" rows="4" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Aproximación Frustrada / EOSID (una línea por punto)</label>
+              <textarea id="editAptMissedLines" rows="4" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs"></textarea>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-800 pt-3">
+            <label class="block text-slate-400 text-xs mb-1">Anotación directa en Briefing (Sección | Título | Detalle — una por línea)</label>
+            <textarea id="editAptManualEntriesLines" rows="3" placeholder="1.1.1b RWY Restrictions | Nota nueva | Detalle de la anotación..." class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs"></textarea>
+          </div>
+        </div>
+
+        <!-- 3. EDITOR EN TEXTO LIMPIO PARA FLEET -->
+        <div id="aiEditableFleetForm" class="hidden space-y-3 text-xs sm:text-sm">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-slate-400 text-xs mb-1">Matrícula Aeronave</label>
+              <input id="editFleetReg" type="text" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase font-mono font-bold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-slate-400 text-xs mb-1">Certificados y Equipos (una línea por ítem: Nombre | DD-MM-YYYY o Ilimitado)</label>
+            <textarea id="editFleetCertsLines" rows="8" placeholder="Desfibrilador | 31-12-2026&#10;Chalecos | 31-12-2026&#10;Revisión de Aeronavegabilidad (ARC) | 30-04-2027" class="w-full bg-panel2 border border-slate-700 rounded-xl px-3 py-2.5 text-white font-mono text-xs"></textarea>
+          </div>
+        </div>
+
+        <details class="bg-panel rounded-xl border border-slate-800 p-2.5">
+          <summary class="text-[11px] font-semibold text-slate-400 cursor-pointer select-none">JSON técnico (solo referencia)</summary>
+          <textarea id="aiProposalPreview" rows="5" readonly class="mt-2 w-full text-xs font-mono bg-slatebg p-2.5 rounded-lg border border-slate-800 text-slate-300"></textarea>
         </details>
 
-        <div class="flex justify-end gap-2">
-          <button type="button" onclick="discardAIProposal()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="discardAIProposal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
             Descartar
           </button>
-          <button type="button" onclick="confirmAndApplyAIProposal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          <button type="button" onclick="confirmAndApplyAIProposal()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
             Confirmar y Guardar
           </button>
         </div>
@@ -2971,7 +3045,7 @@
       const extracted = extractFlightFieldsFromText(txt, flightsData[activeFlightKey]);
       pendingAIProposal = { target: 'flight', data: extracted };
       openAIModal('flight');
-      showAIValidationBox(extracted);
+      showAIValidationBox(extracted, 'flight');
     }
 
     // ==================== RENDER FLEET + EDITABLE EQUIPMENT & DATE PICKER ====================
@@ -3832,12 +3906,12 @@
       await persistBothLocalAndFirebase();
     }
 
-    // ==================== AI STUDIO & EDITABLE FLIGHT REVIEW ====================
+    // ==================== AI STUDIO & CLEAN TEXT EDITABLE REVIEW ====================
     function openManualFlightEditor() {
       const current = normalizeFlightRecord(flightsData[activeFlightKey], activeFlightKey);
       pendingAIProposal = { target: 'flight', data: current };
       openAIModal('flight');
-      showAIValidationBox(current);
+      showAIValidationBox(current, 'flight');
     }
 
     function openAIModal(defaultTarget = null) {
@@ -3848,6 +3922,13 @@
         document.getElementById('aiTargetSelect').value = defaultTarget;
       }
       document.getElementById('aiModal').classList.remove('hidden');
+    }
+
+    function onAITargetChanged() {
+      if (!pendingAIProposal) return;
+      const target = document.getElementById('aiTargetSelect').value;
+      pendingAIProposal.target = target;
+      showAIValidationBox(pendingAIProposal.data, target);
     }
 
     function closeAIModal() {
@@ -4019,47 +4100,50 @@
         .trim();
 
       if (!rawText) {
-        throw new Error(`[${modelName}] Respuesta vacía`);
+        throw new Error(`[${modelName}] Respuesta vacía del modelo.`);
       }
 
       return parseJsonLoose(rawText);
     }
 
     async function runGeminiVisionExtraction() {
-      const apiKey = (document.getElementById('aiApiKeyInput').value || localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      const apiKey = document.getElementById('aiApiKeyInput').value.trim() || localStorage.getItem(API_KEY_STORAGE) || '';
+      const target = document.getElementById('aiTargetSelect').value;
+      const extraNote = document.getElementById('aiExtraNote').value.trim();
+
       if (!apiKey) {
-        updateApiKeyStatusUI(false, 'Guarda primero tu API key de Google AI Studio en local.');
+        document.getElementById('aiSyncDetails').open = true;
+        updateApiKeyStatusUI(false, 'Introduce y guarda tu Google AI Studio API Key para analizar la foto.');
         return;
       }
       if (!currentPhotoBase64) {
-        updateApiKeyStatusUI(true, 'Selecciona primero una foto o captura.');
+        updateApiKeyStatusUI(true, 'Primero toma o selecciona una foto.');
         return;
       }
 
-      if (activeAIController) {
-        activeAIController.abort();
-      }
-      if (activeAITimeoutId) {
-        clearTimeout(activeAITimeoutId);
-      }
+      localStorage.setItem(API_KEY_STORAGE, apiKey);
 
-      cancelledByUserAI = false;
-      const target = document.getElementById('aiTargetSelect').value;
-      const extraNote = document.getElementById('aiExtraNote').value.trim();
-      const btn = document.getElementById('btnRunAI');
-      const btnCancel = document.getElementById('btnCancelAI');
-      btn.disabled = true;
-      btn.textContent = 'Analizando...';
-      if (btnCancel) btnCancel.classList.remove('hidden');
-
-      let prompt = '';
-      if (target === 'fleet') {
-        prompt = `Eres un extractor de datos aeronáuticos. Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
-{"reg": "EC-...", "certificates": [{"name": "Nombre del certificado o equipo", "value": "DD-MM-YYYY o Ilimitado"}]}
-Incluye todos los certificados, fechas o equipos visibles (como Desfibrilador, Chalecos, ARC, Seguro, Matrícula, etc.). ${extraNote ? 'Instrucción/modificación: ' + extraNote : ''}`;
-      } else if (target === 'airports') {
-        prompt = `Eres un extractor de datos de aeropuertos y briefings operativos. Aeropuerto seleccionado por defecto si no aparece otro: "${selectedAirportIcao}".
-Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
+      const prompt = target === 'flight'
+        ? `Extrae datos aeronáuticos de esta imagen de plan de vuelo / dispatch / navlog / loadsheet / DDL y devuelve un objeto JSON válido con estas claves si aparecen:
+{
+  "id": { "planCodeLine": "", "legCodeLine": "", "origin": "", "originElev": "", "destination": "", "destElev": "", "mach": "", "date": "", "registration": "", "stdZulu": "", "stdLocal": "", "stdCityUtc": "", "staZulu": "", "staLocal": "", "staCityUtc": "" },
+  "fuelAndWeights": { "payloadKg": 0, "zfwKg": 0, "zfwLimitKg": 0, "towKg": 0, "towLimitKg": 0, "lawKg": 0, "lawLimitKg": 0, "totalFuelKg": 0, "alternateFuelKg": 0, "finalReserveFuelKg": 0 },
+  "arrival": { "destAirport": "", "destEstFuelTonnes": 0, "destEstWeightTonnes": 0, "altAirport": "", "altEstFuelTonnes": 0, "altEstWeightTonnes": 0 },
+  "route": { "departure": "", "arrival": "", "waypoints": "", "flightLevel": "", "windComponent": "" },
+  "navlog": { "toc": "", "tocTemp": "", "preTodPoint": "", "turbulencePoints": "" },
+  "dispatchNotes": [],
+  "ddlItems": [{ "code": "", "ata": "", "cat": "", "due": "", "desc": "" }]
+}
+Instrucción adicional del piloto: ${extraNote || 'Ninguna'}`
+        : target === 'fleet'
+        ? `Extrae la matrícula de aeronave y las fechas de caducidad de certificados o equipos (formato DD-MM-YYYY o "Ilimitado"). Devuelve un JSON válido:
+{
+  "reg": "EC-...",
+  "certificates": [{ "name": "...", "value": "DD-MM-YYYY o Ilimitado" }]
+}
+Instrucción adicional: ${extraNote || 'Ninguna'}`
+        : `Extrae información operativa de aeropuerto y/o briefing aeronáutico (ICAO, elevación, categoría, horas, pistas, altitudes de pista RED / ACC / EO ACC, restricciones, avisos, requisitos tripulación, aproximación frustrada / EOSID o anotaciones).
+Devuelve un JSON válido:
 {
   "airports": {
     "ICAO": {
@@ -4071,449 +4155,412 @@ Lee esta imagen y devuelve ÚNICAMENTE un objeto JSON válido con esta estructur
       "briefing": {
         "headerTitle": "",
         "revision": "",
-        "operationalInfo": [{"label": "", "value": ""}],
-        "runwayAltitudes": [{"runway": "RWY ...", "procedure": "SID/PROC", "thrRed": "", "acc": "", "eoAcc": ""}],
-        "preferentialRwys": [],
+        "runwayAltitudes": [{ "runway": "RWY ...", "procedure": "SID...", "thrRed": "", "acc": "", "eoAcc": "" }],
         "rwyRestrictions": [],
         "crewRequirements": [],
         "warnings": [],
-        "arrivalProcedures": [],
         "missedApproach": []
       },
-      "briefingNewEntries": [{"section": "", "title": "", "text": ""}]
+      "briefingNewEntries": [{ "section": "", "title": "", "text": "" }]
     }
   }
 }
-No inventes datos que no estén en la imagen. ${extraNote ? 'Instrucción/modificación: ' + extraNote : ''}`;
-      } else {
-        prompt = `Eres un extractor experto de planes de vuelo aeronáuticos (OFP / Navlog / Pesos / Llegada / Dispatch). Lee esta imagen con precisión y devuelve ÚNICAMENTE un objeto JSON válido con esta estructura:
-{
-  "flightKey": "indicativo o código de vuelo si aparece",
-  "id": {
-    "origin": "ICAO origen",
-    "originElev": "elevación origen",
-    "destination": "ICAO destino",
-    "destElev": "elevación destino",
-    "mach": "MAC / Mach",
-    "date": "fecha",
-    "registration": "matrícula",
-    "stdZulu": "hora zulú origen",
-    "stdLocal": "hora local origen",
-    "stdCityUtc": "ciudad/UTC origen",
-    "staZulu": "hora zulú destino",
-    "staLocal": "hora local destino",
-    "staCityUtc": "ciudad/UTC destino"
-  },
-  "fuelAndWeights": {
-    "payloadKg": 0,
-    "zfwKg": 0,
-    "zfwLimitKg": 0,
-    "towKg": 0,
-    "towLimitKg": 0,
-    "lawKg": 0,
-    "lawLimitKg": 0,
-    "totalFuelKg": 0,
-    "alternateFuelKg": 0,
-    "finalReserveFuelKg": 0
-  },
-  "arrival": {
-    "destAirport": "ICAO destino",
-    "destEstFuelTonnes": 0.0,
-    "altAirport": "ICAO alternativo",
-    "altEstFuelTonnes": 0.0
-  },
-  "route": {
-    "departure": "salida",
-    "arrival": "llegada",
-    "waypoints": "ruta / waypoints",
-    "flightLevel": "FL",
-    "windComponent": "viento / ISA"
-  },
-  "navlog": {
-    "toc": "Top of Climb",
-    "tocTemp": "Temperatura en TOC",
-    "preTodPoint": "Punto anterior al Top of Descent (TOD)",
-    "turbulencePoints": "Puntos con turbulencia"
-  },
-  "dispatchNotes": [],
-  "ddlItems": []
-}
-Omite únicamente los campos que no aparezcan en la imagen, y aplica cualquier indicación del usuario. ${extraNote ? 'Instrucción/modificación: ' + extraNote : ''}`;
-      }
+Contexto: aeropuerto seleccionado actual ${selectedAirportIcao}. Instrucción adicional: ${extraNote || 'Ninguna'}`;
 
-      const controller = new AbortController();
-      activeAIController = controller;
-      let timedOut = false;
-      const timeoutId = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, 45000);
-      activeAITimeoutId = timeoutId;
+      const btnRun = document.getElementById('btnRunAI');
+      const btnCancel = document.getElementById('btnCancelAI');
+      btnRun.disabled = true;
+      btnRun.textContent = 'Analizando foto...';
+      btnCancel.classList.remove('hidden');
+      cancelledByUserAI = false;
 
-      const modelsToTry = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
-      const errors = [];
+      const modelsToTry = ['gemini-2.5-flash', 'gemini-flash-latest'];
+      let lastErr = null;
+      let parsed = null;
 
-      try {
-        let resolvedPayload = null;
+      for (const modelName of modelsToTry) {
+        if (cancelledByUserAI) break;
+        const controller = new AbortController();
+        activeAIController = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 35000);
+        activeAITimeoutId = timeoutId;
 
-        for (const modelName of modelsToTry) {
-          if (cancelledByUserAI || controller.signal.aborted) break;
+        try {
           updateApiKeyStatusUI(true, `Consultando ${modelName}...`);
-          try {
-            resolvedPayload = await callSingleGeminiModel(
-              modelName,
-              apiKey,
-              prompt,
-              currentPhotoMime,
-              currentPhotoBase64,
-              controller.signal
-            );
-            updateApiKeyStatusUI(true, `Lectura completada con ${modelName}. Revisa y edita si lo necesitas.`);
-            break;
-          } catch (err) {
-            const msg = String(err?.message || err);
-            errors.push(msg);
-            if (cancelledByUserAI || timedOut || err?.name === 'AbortError') break;
-          }
-        }
-
-        if (cancelledByUserAI) return;
-
-        if (resolvedPayload && !resolvedPayload.error) {
-          if (target === 'flight') {
-            const baseForMerge = pendingAIProposal?.target === 'flight'
-              ? pendingAIProposal.data
-              : flightsData[activeFlightKey];
-            const mergedFlight = mergeFlightPatch(baseForMerge, resolvedPayload);
-            pendingAIProposal = { target: 'flight', data: mergedFlight, rawPatch: resolvedPayload };
-            showAIValidationBox(mergedFlight);
-          } else {
-            pendingAIProposal = { target, data: resolvedPayload };
-            showAIValidationBox(resolvedPayload);
-          }
-        } else {
-          const reason = timedOut
-            ? 'Tiempo de espera agotado (45 s). Pulsa de nuevo para reintentar.'
-            : (errors.join(' · ') || 'No se pudo completar la lectura.');
-          updateApiKeyStatusUI(true, reason);
-        }
-      } catch (err) {
-        if (cancelledByUserAI) return;
-        const msg = timedOut
-          ? 'Tiempo de espera agotado (45 s).'
-          : (err?.message || 'Error de conexión con Gemini.');
-        updateApiKeyStatusUI(true, msg);
-      } finally {
-        clearTimeout(timeoutId);
-        activeAITimeoutId = null;
-        if (activeAIController === controller) {
+          parsed = await callSingleGeminiModel(modelName, apiKey, prompt, currentPhotoMime, currentPhotoBase64, controller.signal);
+          clearTimeout(timeoutId);
+          activeAITimeoutId = null;
           activeAIController = null;
+          break;
+        } catch (err) {
+          clearTimeout(timeoutId);
+          activeAITimeoutId = null;
+          activeAIController = null;
+          if (cancelledByUserAI) break;
+          lastErr = err;
         }
-        btn.disabled = false;
-        btn.textContent = 'Leer con IA y Rellenar Campos';
-        if (btnCancel) btnCancel.classList.add('hidden');
+      }
+
+      btnRun.disabled = false;
+      btnRun.textContent = 'Leer con IA y Rellenar Campos';
+      btnCancel.classList.add('hidden');
+
+      if (cancelledByUserAI) return;
+
+      if (!parsed) {
+        const reason = lastErr?.name === 'AbortError'
+          ? 'La solicitud tardó demasiado y se agotó el tiempo de espera.'
+          : (lastErr?.message || 'No se pudo completar la lectura con Gemini.');
+        updateApiKeyStatusUI(true, reason);
+        return;
+      }
+
+      const baseProposal = pendingAIProposal && pendingAIProposal.target === target
+        ? pendingAIProposal.data
+        : null;
+
+      let proposedData = parsed;
+      if (target === 'flight') {
+        const baseFlight = baseProposal || flightsData[activeFlightKey];
+        proposedData = normalizeFlightRecord({
+          ...baseFlight,
+          ...parsed,
+          id: { ...baseFlight.id, ...(parsed.id || {}) },
+          fuelAndWeights: { ...baseFlight.fuelAndWeights, ...(parsed.fuelAndWeights || {}) },
+          arrival: { ...baseFlight.arrival, ...(parsed.arrival || {}) },
+          route: { ...baseFlight.route, ...(parsed.route || {}) },
+          navlog: { ...baseFlight.navlog, ...(parsed.navlog || {}) },
+          dispatchNotes: Array.isArray(parsed.dispatchNotes) && parsed.dispatchNotes.length
+            ? parsed.dispatchNotes
+            : baseFlight.dispatchNotes,
+          ddlItems: Array.isArray(parsed.ddlItems) && parsed.ddlItems.length
+            ? parsed.ddlItems
+            : baseFlight.ddlItems
+        }, activeFlightKey);
+      } else if (target === 'fleet') {
+        const reg = String(parsed.reg || parsed.registration || baseProposal?.reg || selectedFleetReg || 'EC-ODP').trim().toUpperCase();
+        const existingAc = fleetData.find(a => a.reg === reg) || fleetData.find(a => a.reg === selectedFleetReg) || fleetData[0];
+        const baseCerts = Array.isArray(baseProposal?.certificates) ? baseProposal.certificates : existingAc.certificates;
+        proposedData = {
+          reg,
+          certificates: deduplicateCertificatesList(baseCerts, parsed.certificates)
+        };
+      } else if (target === 'airports') {
+        const incomingMap = parsed.airports && typeof parsed.airports === 'object'
+          ? parsed.airports
+          : { [selectedAirportIcao]: parsed };
+        const baseAirports = baseProposal && typeof baseProposal === 'object' ? baseProposal : airportsData;
+        proposedData = applyDispatchAirportUpdates(baseAirports, incomingMap, {
+          keepExistingManualNotes: true,
+          keepExistingManualFields: true
+        });
+      }
+
+      pendingAIProposal = { target, data: proposedData };
+      updateApiKeyStatusUI(true, 'Datos extraídos. Edita el texto que saldrá o sube otra foto para complementar.');
+      showAIValidationBox(proposedData, target);
+    }
+
+    function populateCleanTextEditorsFromProposal(data, target) {
+      document.getElementById('aiEditableFlightForm').classList.toggle('hidden', target !== 'flight');
+      document.getElementById('aiEditableAirportForm').classList.toggle('hidden', target !== 'airports');
+      document.getElementById('aiEditableFleetForm').classList.toggle('hidden', target !== 'fleet');
+
+      if (target === 'flight') {
+        const f = normalizeFlightRecord(data, activeFlightKey);
+        document.getElementById('editFlFlightKey').value = activeFlightKey;
+        document.getElementById('editFlOrigin').value = f.id.origin || '';
+        document.getElementById('editFlDest').value = f.id.destination || '';
+        document.getElementById('editFlMach').value = f.id.mach || '';
+        document.getElementById('editFlDate').value = f.id.date || '';
+        document.getElementById('editFlReg').value = f.id.registration || '';
+        document.getElementById('editFlStdZulu').value = f.id.stdZulu || '';
+        document.getElementById('editFlStdLocal').value = f.id.stdLocal || '';
+        document.getElementById('editFlStdCityUtc').value = f.id.stdCityUtc || '';
+        document.getElementById('editFlStaZulu').value = f.id.staZulu || '';
+        document.getElementById('editFlStaLocal').value = f.id.staLocal || '';
+        document.getElementById('editFlStaCityUtc').value = f.id.staCityUtc || '';
+
+        document.getElementById('editFlPayload').value = f.fuelAndWeights.payloadKg ?? '';
+        document.getElementById('editFlZfw').value = f.fuelAndWeights.zfwKg ?? '';
+        document.getElementById('editFlZfwLim').value = f.fuelAndWeights.zfwLimitKg ?? '';
+        document.getElementById('editFlTotalFuel').value = f.fuelAndWeights.totalFuelKg ?? '';
+        document.getElementById('editFlTow').value = f.fuelAndWeights.towKg ?? '';
+        document.getElementById('editFlTowLim').value = f.fuelAndWeights.towLimitKg ?? '';
+        document.getElementById('editFlLaw').value = f.fuelAndWeights.lawKg ?? '';
+        document.getElementById('editFlLawLim').value = f.fuelAndWeights.lawLimitKg ?? '';
+
+        document.getElementById('editFlDestApt').value = f.arrival.destAirport || f.id.destination || '';
+        document.getElementById('editFlDestFuelT').value = f.arrival.destEstFuelTonnes ?? '';
+        document.getElementById('editFlAltApt').value = f.arrival.altAirport || '';
+        document.getElementById('editFlAltFuelT').value = f.arrival.altEstFuelTonnes ?? '';
+
+        document.getElementById('editFlToc').value = f.navlog.toc || '';
+        document.getElementById('editFlTocTemp').value = f.navlog.tocTemp || '';
+        document.getElementById('editFlPreTod').value = f.navlog.preTodPoint || '';
+        document.getElementById('editFlTurb').value = f.navlog.turbulencePoints || '';
+        document.getElementById('editFlWaypoints').value = f.route.waypoints || '';
+        document.getElementById('editFlDispatchNotes').value = (f.dispatchNotes || []).join('\n');
+      } else if (target === 'airports') {
+        const icao = (data && data[selectedAirportIcao])
+          ? selectedAirportIcao
+          : (Object.keys(data || {})[0] || selectedAirportIcao);
+        const apt = data?.[icao] || airportsData[icao] || { icao };
+        const br = apt.briefing || createDefaultBriefing(icao);
+
+        document.getElementById('editAptCode').value = icao;
+        document.getElementById('editAptElevation').value = apt.elevation || '';
+        document.getElementById('editAptCategory').value = apt.category || '';
+        document.getElementById('editAptOpHours').value = apt.opHours || '';
+        document.getElementById('editAptRunwaysText').value = apt.runways || '';
+
+        document.getElementById('editAptRwyAltLines').value = (br.runwayAltitudes || [])
+          .map(r => `${r.runway || ''} | ${r.procedure || ''} | ${r.thrRed || ''} | ${r.acc || ''} | ${r.eoAcc || ''}`)
+          .join('\n');
+
+        document.getElementById('editAptRestrictionsLines').value = (br.rwyRestrictions || []).join('\n');
+        document.getElementById('editAptWarningsLines').value = (br.warnings || []).join('\n');
+        document.getElementById('editAptCrewLines').value = (br.crewRequirements || []).join('\n');
+        document.getElementById('editAptMissedLines').value = (br.missedApproach || []).join('\n');
+        document.getElementById('editAptManualEntriesLines').value = (br.manualEntries || [])
+          .map(e => `${e.section || 'Briefing'} | ${e.title || ''} | ${e.text || ''}`)
+          .join('\n');
+      } else if (target === 'fleet') {
+        const reg = data?.reg || selectedFleetReg;
+        const certs = Array.isArray(data?.certificates) ? data.certificates : [];
+        document.getElementById('editFleetReg').value = reg;
+        document.getElementById('editFleetCertsLines').value = certs
+          .map(c => `${c.name} | ${c.value}`)
+          .join('\n');
       }
     }
 
-    function mergeFlightPatch(baseFlight, patch) {
-      const base = normalizeFlightRecord(baseFlight, activeFlightKey);
-      if (!patch || typeof patch !== 'object') return base;
+    function readEditedDataFromCleanEditors(target) {
+      const splitLines = (id) => String(document.getElementById(id)?.value || '')
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean);
 
-      const nextKey = String(patch.flightKey || patch.key || base.id.planCodeLine?.replace(/^8130-/, '') || activeFlightKey)
-        .trim().toUpperCase() || activeFlightKey;
+      if (target === 'flight') {
+        const keyInput = (document.getElementById('editFlFlightKey')?.value || activeFlightKey).trim().toUpperCase() || activeFlightKey;
+        const base = normalizeFlightRecord(flightsData[keyInput] || flightsData[activeFlightKey], keyInput);
+        const orig = (document.getElementById('editFlOrigin')?.value || base.id.origin).trim().toUpperCase();
+        const dest = (document.getElementById('editFlDest')?.value || base.id.destination).trim().toUpperCase();
 
-      const merged = {
-        ...base,
-        _targetFlightKey: nextKey,
-        id: { ...base.id },
-        fuelAndWeights: {
-          ...base.fuelAndWeights,
-          fuelItems: [...base.fuelAndWeights.fuelItems]
-        },
-        arrival: { ...base.arrival },
-        route: { ...base.route },
-        navlog: { ...base.navlog },
-        checklistAndPayload: { ...base.checklistAndPayload },
-        dispatchNotes: [...base.dispatchNotes],
-        ddlItems: [...base.ddlItems]
-      };
+        const destFuelT = Number(document.getElementById('editFlDestFuelT')?.value);
+        const altFuelT = Number(document.getElementById('editFlAltFuelT')?.value);
+        const lawKg = Number(document.getElementById('editFlLaw')?.value);
 
-      const setIfNonEmpty = (obj, k, val) => {
-        if (val !== undefined && val !== null && String(val).trim() !== '') {
-          obj[k] = String(val).trim();
-        }
-      };
+        const nextFlight = normalizeFlightRecord({
+          ...base,
+          id: {
+            ...base.id,
+            origin: orig,
+            destination: dest,
+            stdAirport: orig,
+            staAirport: dest,
+            mach: document.getElementById('editFlMach')?.value.trim() || base.id.mach,
+            date: document.getElementById('editFlDate')?.value.trim() || base.id.date,
+            registration: (document.getElementById('editFlReg')?.value || base.id.registration).trim().toUpperCase(),
+            stdZulu: document.getElementById('editFlStdZulu')?.value.trim() || base.id.stdZulu,
+            stdLocal: document.getElementById('editFlStdLocal')?.value.trim() || base.id.stdLocal,
+            stdCityUtc: document.getElementById('editFlStdCityUtc')?.value.trim() || base.id.stdCityUtc,
+            staZulu: document.getElementById('editFlStaZulu')?.value.trim() || base.id.staZulu,
+            staLocal: document.getElementById('editFlStaLocal')?.value.trim() || base.id.staLocal,
+            staCityUtc: document.getElementById('editFlStaCityUtc')?.value.trim() || base.id.staCityUtc
+          },
+          fuelAndWeights: {
+            ...base.fuelAndWeights,
+            payloadKg: document.getElementById('editFlPayload')?.value,
+            zfwKg: document.getElementById('editFlZfw')?.value,
+            zfwLimitKg: document.getElementById('editFlZfwLim')?.value,
+            totalFuelKg: document.getElementById('editFlTotalFuel')?.value,
+            towKg: document.getElementById('editFlTow')?.value,
+            towLimitKg: document.getElementById('editFlTowLim')?.value,
+            lawKg: document.getElementById('editFlLaw')?.value,
+            lawLimitKg: document.getElementById('editFlLawLim')?.value
+          },
+          arrival: {
+            ...base.arrival,
+            destAirport: (document.getElementById('editFlDestApt')?.value || dest).trim().toUpperCase(),
+            destEstFuelTonnes: Number.isFinite(destFuelT) ? destFuelT : base.arrival.destEstFuelTonnes,
+            destEstWeightTonnes: Number.isFinite(lawKg) && lawKg > 0 ? Number((lawKg / 1000).toFixed(1)) : base.arrival.destEstWeightTonnes,
+            altAirport: (document.getElementById('editFlAltApt')?.value || base.arrival.altAirport).trim().toUpperCase(),
+            altEstFuelTonnes: Number.isFinite(altFuelT) ? altFuelT : base.arrival.altEstFuelTonnes
+          },
+          navlog: {
+            ...base.navlog,
+            toc: document.getElementById('editFlToc')?.value.trim() || '',
+            tocTemp: document.getElementById('editFlTocTemp')?.value.trim() || '',
+            preTodPoint: document.getElementById('editFlPreTod')?.value.trim() || '',
+            turbulencePoints: document.getElementById('editFlTurb')?.value.trim() || ''
+          },
+          route: {
+            ...base.route,
+            waypoints: document.getElementById('editFlWaypoints')?.value.trim() || ''
+          },
+          dispatchNotes: splitLines('editFlDispatchNotes')
+        }, keyInput);
 
-      if (patch.id && typeof patch.id === 'object') {
-        for (const [k, v] of Object.entries(patch.id)) {
-          setIfNonEmpty(merged.id, k, v);
-        }
+        return { flightKey: keyInput, flightObj: nextFlight };
       }
-      setIfNonEmpty(merged.id, 'origin', patch.origin);
-      setIfNonEmpty(merged.id, 'destination', patch.destination);
-      setIfNonEmpty(merged.id, 'mach', patch.mach);
-      setIfNonEmpty(merged.id, 'date', patch.date);
-      setIfNonEmpty(merged.id, 'registration', patch.registration);
-      setIfNonEmpty(merged.id, 'stdZulu', patch.stdZulu);
-      setIfNonEmpty(merged.id, 'stdLocal', patch.stdLocal);
-      setIfNonEmpty(merged.id, 'staZulu', patch.staZulu);
-      setIfNonEmpty(merged.id, 'staLocal', patch.staLocal);
 
-      merged.id.origin = String(merged.id.origin || 'SBGR').toUpperCase();
-      merged.id.destination = String(merged.id.destination || 'SKBO').toUpperCase();
-      merged.id.registration = String(merged.id.registration || 'EC-ODP').toUpperCase();
-      merged.id.stdAirport = merged.id.origin;
-      merged.id.staAirport = merged.id.destination;
-      merged.id.planCodeLine = `8130-${nextKey}`;
-      merged.id.legCodeLine = `${merged.id.origin} - ${merged.id.destination}`;
+      if (target === 'airports') {
+        const icao = (document.getElementById('editAptCode')?.value || selectedAirportIcao).trim().toUpperCase() || selectedAirportIcao;
+        const prevApt = airportsData[icao] || { icao, manualNotes: [], manualCustomFields: [], briefing: createDefaultBriefing(icao) };
+        const prevBr = prevApt.briefing || createDefaultBriefing(icao);
 
-      const numPatch = (v, fb) => {
-        if (v === undefined || v === null || v === '') return fb;
-        const cleaned = String(v).replace(/\s*kg\s*/i, '').replace(/\./g, '').replace(',', '.').trim();
-        const n = Number(cleaned);
-        return Number.isFinite(n) && n >= 0 ? n : fb;
-      };
+        const rwyAltRows = splitLines('editAptRwyAltLines').map(line => {
+          const [runway, procedure, thrRed, acc, eoAcc] = line.split('|').map(s => (s || '').trim());
+          return {
+            runway: runway || 'RWY',
+            procedure: procedure || '',
+            thrRed: thrRed || '',
+            acc: acc || '',
+            eoAcc: eoAcc || ''
+          };
+        });
 
-      const fwP = patch.fuelAndWeights || {};
-      merged.fuelAndWeights.payloadKg = numPatch(fwP.payloadKg ?? patch.payloadKg, merged.fuelAndWeights.payloadKg);
-      merged.fuelAndWeights.zfwKg = numPatch(fwP.zfwKg ?? patch.zfwKg, merged.fuelAndWeights.zfwKg);
-      merged.fuelAndWeights.zfwLimitKg = numPatch(fwP.zfwLimitKg ?? patch.zfwLimitKg, merged.fuelAndWeights.zfwLimitKg);
-      merged.fuelAndWeights.towKg = numPatch(fwP.towKg ?? patch.towKg, merged.fuelAndWeights.towKg);
-      merged.fuelAndWeights.towLimitKg = numPatch(fwP.towLimitKg ?? patch.towLimitKg, merged.fuelAndWeights.towLimitKg);
-      merged.fuelAndWeights.lawKg = numPatch(fwP.lawKg ?? patch.lawKg, merged.fuelAndWeights.lawKg);
-      merged.fuelAndWeights.lawLimitKg = numPatch(fwP.lawLimitKg ?? patch.lawLimitKg, merged.fuelAndWeights.lawLimitKg);
-      merged.fuelAndWeights.totalFuelKg = numPatch(fwP.totalFuelKg ?? patch.totalFuelKg, merged.fuelAndWeights.totalFuelKg);
-      merged.fuelAndWeights.alternateFuelKg = numPatch(fwP.alternateFuelKg ?? patch.alternateFuelKg, merged.fuelAndWeights.alternateFuelKg);
-      merged.fuelAndWeights.finalReserveFuelKg = numPatch(fwP.finalReserveFuelKg ?? patch.finalReserveFuelKg, merged.fuelAndWeights.finalReserveFuelKg);
+        const manualEntries = splitLines('editAptManualEntriesLines').map((line, idx) => {
+          const parts = line.split('|').map(s => (s || '').trim());
+          const existing = prevBr.manualEntries?.[idx];
+          return {
+            id: existing?.id || `br_edit_${Date.now()}_${idx}`,
+            section: parts.length >= 3 ? (parts[0] || 'Briefing') : 'Briefing',
+            title: parts.length >= 3 ? (parts[1] || 'Anotación') : (parts[0] || 'Anotación'),
+            text: parts.length >= 3 ? parts.slice(2).join(' | ') : (parts[1] || ''),
+            dateLabel: existing?.dateLabel || new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+          };
+        });
 
-      const arrP = patch.arrival || {};
-      setIfNonEmpty(merged.arrival, 'destAirport', arrP.destAirport || patch.destAirport || merged.id.destination);
-      setIfNonEmpty(merged.arrival, 'altAirport', arrP.altAirport || patch.altAirport);
-      const tPatch = (v, fb) => {
-        if (v === undefined || v === null || v === '') return fb;
-        const cleaned = String(v).replace(/\s*t(on(eladas)?)?\s*/i, '').replace(',', '.').trim();
-        const n = Number(cleaned);
-        if (!Number.isFinite(n)) return fb;
-        return n > 100 ? Number((n / 1000).toFixed(1)) : Number(n.toFixed(1));
-      };
-      merged.arrival.destEstFuelTonnes = tPatch(arrP.destEstFuelTonnes ?? patch.destEstFuelTonnes, merged.arrival.destEstFuelTonnes);
-      merged.arrival.altEstFuelTonnes = tPatch(arrP.altEstFuelTonnes ?? patch.altEstFuelTonnes, merged.arrival.altEstFuelTonnes);
-
-      if (patch.route && typeof patch.route === 'object') {
-        for (const [k, v] of Object.entries(patch.route)) {
-          setIfNonEmpty(merged.route, k, v);
-        }
+        const nextApt = {
+          ...prevApt,
+          icao,
+          elevation: document.getElementById('editAptElevation')?.value.trim() || '',
+          category: document.getElementById('editAptCategory')?.value.trim() || '',
+          opHours: document.getElementById('editAptOpHours')?.value.trim() || '',
+          runways: document.getElementById('editAptRunwaysText')?.value.trim() || '',
+          briefing: {
+            ...prevBr,
+            runwayAltitudes: rwyAltRows,
+            rwyRestrictions: splitLines('editAptRestrictionsLines'),
+            warnings: splitLines('editAptWarningsLines'),
+            crewRequirements: splitLines('editAptCrewLines'),
+            missedApproach: splitLines('editAptMissedLines'),
+            manualEntries
+          }
+        };
+        return { icao, airportObj: nextApt };
       }
-      if (patch.navlog && typeof patch.navlog === 'object') {
-        for (const [k, v] of Object.entries(patch.navlog)) {
-          setIfNonEmpty(merged.navlog, k, v);
-        }
-      }
-      setIfNonEmpty(merged.navlog, 'toc', patch.toc);
-      setIfNonEmpty(merged.navlog, 'tocTemp', patch.tocTemp);
-      setIfNonEmpty(merged.navlog, 'preTodPoint', patch.preTodPoint);
-      setIfNonEmpty(merged.navlog, 'turbulencePoints', patch.turbulencePoints);
 
-      return normalizeFlightRecord(merged, nextKey);
+      if (target === 'fleet') {
+        const reg = (document.getElementById('editFleetReg')?.value || selectedFleetReg).trim().toUpperCase() || selectedFleetReg;
+        const parsedCerts = splitLines('editFleetCertsLines').map(line => {
+          const idx = line.indexOf('|');
+          if (idx === -1) return { name: line.trim(), value: 'Ilimitado' };
+          return {
+            name: line.slice(0, idx).trim(),
+            value: normalizeFleetCertValue(line.slice(idx + 1).trim()) || line.slice(idx + 1).trim()
+          };
+        }).filter(c => c.name);
+        return { reg, certificates: deduplicateCertificatesList(parsedCerts) };
+      }
+
+      return null;
     }
 
-    function populateEditableFlightForm(fl) {
-      const f = normalizeFlightRecord(fl, activeFlightKey);
-      document.getElementById('editFlFlightKey').value = f._targetFlightKey || activeFlightKey;
-      document.getElementById('editFlOrigin').value = f.id.origin || '';
-      document.getElementById('editFlDest').value = f.id.destination || '';
-      document.getElementById('editFlMach').value = f.id.mach || '';
-      document.getElementById('editFlDate').value = f.id.date || '';
-      document.getElementById('editFlReg').value = f.id.registration || '';
-      document.getElementById('editFlStdZulu').value = f.id.stdZulu || '';
-      document.getElementById('editFlStdLocal').value = f.id.stdLocal || '';
-      document.getElementById('editFlStdCityUtc').value = f.id.stdCityUtc || '';
-      document.getElementById('editFlStaZulu').value = f.id.staZulu || '';
-      document.getElementById('editFlStaLocal').value = f.id.staLocal || '';
-      document.getElementById('editFlStaCityUtc').value = f.id.staCityUtc || '';
-
-      document.getElementById('editFlPayload').value = f.fuelAndWeights.payloadKg ?? '';
-      document.getElementById('editFlZfw').value = f.fuelAndWeights.zfwKg ?? '';
-      document.getElementById('editFlZfwLim').value = f.fuelAndWeights.zfwLimitKg ?? '';
-      document.getElementById('editFlTotalFuel').value = f.fuelAndWeights.totalFuelKg ?? '';
-      document.getElementById('editFlTow').value = f.fuelAndWeights.towKg ?? '';
-      document.getElementById('editFlTowLim').value = f.fuelAndWeights.towLimitKg ?? '';
-      document.getElementById('editFlLaw').value = f.fuelAndWeights.lawKg ?? '';
-      document.getElementById('editFlLawLim').value = f.fuelAndWeights.lawLimitKg ?? '';
-
-      document.getElementById('editFlDestApt').value = f.arrival.destAirport || f.id.destination || '';
-      document.getElementById('editFlDestFuelT').value = f.arrival.destEstFuelTonnes ?? '';
-      document.getElementById('editFlAltApt').value = f.arrival.altAirport || '';
-      document.getElementById('editFlAltFuelT').value = f.arrival.altEstFuelTonnes ?? '';
-
-      document.getElementById('editFlToc').value = f.navlog.toc || '';
-      document.getElementById('editFlTocTemp').value = f.navlog.tocTemp || '';
-      document.getElementById('editFlPreTod').value = f.navlog.preTodPoint || '';
-      document.getElementById('editFlTurb').value = f.navlog.turbulencePoints || '';
-      document.getElementById('editFlWaypoints').value = f.route.waypoints || '';
-    }
-
-    function readEditableFlightFormIntoObject() {
-      const base = normalizeFlightRecord(pendingAIProposal?.data || flightsData[activeFlightKey], activeFlightKey);
-      const targetKey = String(document.getElementById('editFlFlightKey').value || activeFlightKey).trim().toUpperCase() || activeFlightKey;
-      const origin = String(document.getElementById('editFlOrigin').value || base.id.origin).trim().toUpperCase();
-      const dest = String(document.getElementById('editFlDest').value || base.id.destination).trim().toUpperCase();
-      const reg = String(document.getElementById('editFlReg').value || base.id.registration).trim().toUpperCase();
-
-      const updated = {
-        ...base,
-        _targetFlightKey: targetKey,
-        id: {
-          ...base.id,
-          planCodeLine: `8130-${targetKey}`,
-          legCodeLine: `${origin} - ${dest}`,
-          origin,
-          destination: dest,
-          mach: document.getElementById('editFlMach').value.trim(),
-          date: document.getElementById('editFlDate').value.trim(),
-          registration: reg,
-          stdAirport: origin,
-          stdZulu: document.getElementById('editFlStdZulu').value.trim(),
-          stdLocal: document.getElementById('editFlStdLocal').value.trim(),
-          stdCityUtc: document.getElementById('editFlStdCityUtc').value.trim(),
-          staAirport: dest,
-          staZulu: document.getElementById('editFlStaZulu').value.trim(),
-          staLocal: document.getElementById('editFlStaLocal').value.trim(),
-          staCityUtc: document.getElementById('editFlStaCityUtc').value.trim()
-        },
-        fuelAndWeights: {
-          ...base.fuelAndWeights,
-          payloadKg: Number(document.getElementById('editFlPayload').value || 0),
-          zfwKg: Number(document.getElementById('editFlZfw').value || 0),
-          zfwLimitKg: Number(document.getElementById('editFlZfwLim').value || 0),
-          totalFuelKg: Number(document.getElementById('editFlTotalFuel').value || 0),
-          towKg: Number(document.getElementById('editFlTow').value || 0),
-          towLimitKg: Number(document.getElementById('editFlTowLim').value || 0),
-          lawKg: Number(document.getElementById('editFlLaw').value || 0),
-          lawLimitKg: Number(document.getElementById('editFlLawLim').value || 0)
-        },
-        arrival: {
-          ...base.arrival,
-          destAirport: String(document.getElementById('editFlDestApt').value || dest).trim().toUpperCase(),
-          destEstFuelTonnes: Number(document.getElementById('editFlDestFuelT').value || 0),
-          altAirport: String(document.getElementById('editFlAltApt').value || '').trim().toUpperCase(),
-          altEstFuelTonnes: Number(document.getElementById('editFlAltFuelT').value || 0)
-        },
-        navlog: {
-          ...base.navlog,
-          toc: document.getElementById('editFlToc').value.trim(),
-          tocTemp: document.getElementById('editFlTocTemp').value.trim(),
-          preTodPoint: document.getElementById('editFlPreTod').value.trim(),
-          turbulencePoints: document.getElementById('editFlTurb').value.trim()
-        },
-        route: {
-          ...base.route,
-          waypoints: document.getElementById('editFlWaypoints').value.trim()
-        }
-      };
-
-      return normalizeFlightRecord(updated, targetKey);
-    }
-
-    function showAIValidationBox(proposalObj) {
-      const isFlight = pendingAIProposal?.target === 'flight';
-      const flightFormEl = document.getElementById('aiEditableFlightForm');
-      flightFormEl.classList.toggle('hidden', !isFlight);
-      if (isFlight) {
-        populateEditableFlightForm(proposalObj);
+    function showAIValidationBox(proposedObj, target) {
+      populateCleanTextEditorsFromProposal(proposedObj, target);
+      const previewEl = document.getElementById('aiProposalPreview');
+      if (previewEl) {
+        previewEl.value = JSON.stringify(proposedObj, null, 2);
       }
-      document.getElementById('aiProposalPreview').value = JSON.stringify(proposalObj, null, 2);
       document.getElementById('aiValidationBox').classList.remove('hidden');
     }
 
     function discardAIProposal() {
       pendingAIProposal = null;
       document.getElementById('aiValidationBox').classList.add('hidden');
-      document.getElementById('aiProposalPreview').value = '';
     }
 
     async function confirmAndApplyAIProposal() {
-      if (!pendingAIProposal) return;
-      const target = pendingAIProposal.target;
-      let parsed = null;
+      const target = document.getElementById('aiTargetSelect').value;
+      const edited = readEditedDataFromCleanEditors(target);
+      if (!edited) return;
 
       if (target === 'flight') {
-        parsed = readEditableFlightFormIntoObject();
-      } else {
-        const rawJsonText = document.getElementById('aiProposalPreview').value;
-        try {
-          parsed = JSON.parse(rawJsonText);
-        } catch {
-          updateApiKeyStatusUI(true, 'Revisa el formato JSON antes de guardar.');
-          return;
-        }
-      }
-
-      if (target === 'flight') {
-        const saveKey = parsed._targetFlightKey || activeFlightKey;
-        const cleanFlight = normalizeFlightRecord(parsed, saveKey);
-        delete cleanFlight._targetFlightKey;
-        flightsData[saveKey] = cleanFlight;
-        activeFlightKey = saveKey;
+        flightsData[edited.flightKey] = edited.flightObj;
+        activeFlightKey = edited.flightKey;
         syncFlightSelectOptions();
         renderFlight();
-        switchTab('flight');
       } else if (target === 'fleet') {
-        const targetReg = String(parsed.reg || selectedFleetReg).toUpperCase();
-        const ac = fleetData.find(item => item.reg === targetReg);
-        if (ac && Array.isArray(parsed.certificates)) {
-          ac.certificates = deduplicateCertificatesList(ac.certificates, parsed.certificates);
-          ac.certificates = ensureFleetHasBaseEquipment([ac])[0].certificates;
-          selectedFleetReg = targetReg;
+        const idx = fleetData.findIndex(a => a.reg === edited.reg);
+        if (idx >= 0) {
+          fleetData[idx].certificates = edited.certificates;
+        } else {
+          fleetData.push({
+            reg: edited.reg,
+            model: 'A330',
+            statusNote: 'Actualizado',
+            certificates: edited.certificates
+          });
         }
+        selectedFleetReg = edited.reg;
         renderFleet();
-        switchTab('fleet');
       } else if (target === 'airports') {
-        const sourceMap = parsed.airports && typeof parsed.airports === 'object'
-          ? parsed.airports
-          : { [selectedAirportIcao]: parsed };
-        airportsData = applyDispatchAirportUpdates(airportsData, sourceMap, {
-          keepExistingManualNotes: true,
-          keepExistingManualFields: true
-        });
-        const firstIcao = Object.keys(sourceMap)[0];
-        if (firstIcao && airportsData[firstIcao.toUpperCase()]) {
-          selectedAirportIcao = firstIcao.toUpperCase();
-        }
+        airportsData[edited.icao] = edited.airportObj;
+        selectedAirportIcao = edited.icao;
         renderAirports();
         if (!document.getElementById('airportBriefingModal').classList.contains('hidden')) {
           renderAirportBriefingModal();
         }
-        switchTab('airports');
       }
 
-      discardAIProposal();
+      pendingAIProposal = null;
+      document.getElementById('aiValidationBox').classList.add('hidden');
       closeAIModal();
       await persistBothLocalAndFirebase();
     }
 
     // ==================== INICIALIZACIÓN ====================
+    window.addEventListener('online', () => {
+      updateConnectivityUI();
+      syncNowWithFirebase();
+    });
+    window.addEventListener('offline', () => {
+      updateConnectivityUI();
+    });
+    window.addEventListener('resize', () => {
+      updateStickyOffsets();
+    });
+
     (async function initApp() {
       updateConnectivityUI();
-      loadLocalState();
+      const hadLocal = loadLocalState();
+      if (!hadLocal) {
+        saveLocalState();
+      }
       syncFlightSelectOptions();
       renderFlight();
       renderFleet();
       renderAirports();
       renderLimitations();
 
-      const savedTab = localStorage.getItem('rtf_active_tab_v1') || 'flight';
-      switchTab(savedTab);
+      let initialTab = 'flight';
+      try {
+        const savedTab = localStorage.getItem('rtf_active_tab_v1');
+        if (savedTab && ['flight', 'fleet', 'airports', 'limitations'].includes(savedTab)) {
+          initialTab = savedTab;
+        }
+      } catch {}
+      switchTab(initialTab);
       updateStickyOffsets();
 
-      window.addEventListener('resize', updateStickyOffsets);
-      window.addEventListener('online', async () => {
-        updateConnectivityUI();
-        await syncNowWithFirebase();
-      });
-      window.addEventListener('offline', () => {
-        updateConnectivityUI();
-      });
+      const savedKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      if (savedKey) {
+        document.getElementById('aiApiKeyInput').value = savedKey;
+        updateApiKeyStatusUI(true);
+      }
 
       await pullStateFromFirebase(true);
     })();
