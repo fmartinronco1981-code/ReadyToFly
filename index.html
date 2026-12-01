@@ -2608,16 +2608,73 @@ Incluye solo los campos y valores que aparezcan claramente en la imagen. ${extra
         }
         renderFlight();
       } else if (target === 'fleet') {
-        const regTarget = data.reg || selectedFleetReg;
-        const ac = fleetData.find(item => item.reg === regTarget);
+        const normalizeCertName = (rawName) => {
+          const s = String(rawName || '').trim().toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (!s) return '';
+          if (s.includes('arc') || s.includes('aeronavegabilidad') && (s.includes('revision') || s.includes('review'))) {
+            return 'Revisión de Aeronavegabilidad (ARC)';
+          }
+          if (s === 'certificado de aeronavegabilidad' || s.includes('airworthiness') && !s.includes('review') && !s.includes('arc')) {
+            return 'Certificado de Aeronavegabilidad';
+          }
+          if (s.includes('matricula') || s.includes('registration')) {
+            return 'Certificado de Matrícula';
+          }
+          if (s.includes('seguro') || s.includes('insurance')) {
+            return 'Seguro Aeronave';
+          }
+          if (s.includes('ruido') || s.includes('noise')) {
+            return 'Niveles de Ruido';
+          }
+          if (s.includes('radio') || s.includes('estacion')) {
+            return 'Licencia Estación Aeronave / Radio';
+          }
+          if (s.includes('aoc') || s.includes('camo') || s.includes('lista de matricula')) {
+            return 'AOC / Lista de Matrícula / CAMO';
+          }
+          if (s.includes('desfibrilador') || s.includes('defib') || s.includes('dea')) {
+            return 'Desfibrilador';
+          }
+          if (s.includes('chaleco') || s.includes('vest') || s.includes('life jacket')) {
+            return 'Chalecos';
+          }
+          return String(rawName || '').trim();
+        };
+
+        const normalizeCertValue = (rawVal) => {
+          const v = String(rawVal || '').trim();
+          if (!v) return '';
+          if (/^ilimitad[oa]?$/i.test(v) || /^unlimited$/i.test(v)) return 'Ilimitado';
+          const mSlash = v.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/);
+          if (mSlash) {
+            return `${mSlash[1].padStart(2, '0')}-${mSlash[2].padStart(2, '0')}-${mSlash[3]}`;
+          }
+          const mIso = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+          if (mIso) {
+            return `${mIso[3].padStart(2, '0')}-${mIso[2].padStart(2, '0')}-${mIso[1]}`;
+          }
+          return v;
+        };
+
+        const rawReg = String(data.reg || '').trim().toUpperCase();
+        const ac = fleetData.find(item => item.reg.toUpperCase() === rawReg)
+          || fleetData.find(item => item.reg.toUpperCase() === String(selectedFleetReg || '').toUpperCase())
+          || fleetData[0];
+
         if (ac && Array.isArray(data.certificates)) {
           for (const upd of data.certificates) {
-            if (!upd.name) continue;
-            const existing = ac.certificates.find(c => c.name.toLowerCase() === String(upd.name).toLowerCase());
+            if (!upd || !upd.name) continue;
+            const canonicalName = normalizeCertName(upd.name);
+            const normalizedVal = normalizeCertValue(upd.value);
+            const existing = ac.certificates.find(c =>
+              c.name.toLowerCase() === canonicalName.toLowerCase() ||
+              c.name.toLowerCase() === String(upd.name).trim().toLowerCase()
+            );
             if (existing) {
-              if (upd.value) existing.value = upd.value;
+              if (normalizedVal) existing.value = normalizedVal;
             } else {
-              ac.certificates.push({ name: upd.name, value: upd.value || '31-12-2026' });
+              ac.certificates.push({ name: canonicalName || String(upd.name).trim(), value: normalizedVal || '31-12-2026' });
             }
           }
           selectedFleetReg = ac.reg;
