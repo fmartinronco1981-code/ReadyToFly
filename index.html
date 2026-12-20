@@ -379,7 +379,7 @@
         <h2 class="text-lg font-bold text-white">📚 Manuales / Estudio offline</h2>
         <p class="text-sm text-slate-300">Importa el archivo de datos privado en este dispositivo. No se sube a Firebase ni va en el código público. Después funciona sin internet.</p>
         <div class="flex flex-wrap gap-2">
-          <label class="px-4 py-2 rounded-xl bg-sky-600 text-white font-semibold cursor-pointer">📥 Importar datos manuales<input id="manualesFile" type="file" accept=".json,application/json" class="hidden" onchange="importManuales(event)"></label>
+          <label class="px-4 py-2 rounded-xl bg-sky-600 text-white font-semibold cursor-pointer">📥 Importar datos manuales<input id="manualesFile" type="file" class="hidden" onchange="importManuales(event)"></label>
           <button onclick="exportManualesProgress()" class="px-4 py-2 rounded-xl bg-panel2 border border-slate-700 text-white">Exportar progreso</button>
           <button onclick="clearManuales()" class="px-4 py-2 rounded-xl bg-panel2 border border-red-800 text-red-300">Borrar datos importados</button>
         </div>
@@ -5147,7 +5147,7 @@ let manualesMode='cards';
 function escM(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function getManuales(){try{return JSON.parse(localStorage.getItem('rtf_manuales_datos')||'null')}catch(e){return null}}
 function setManualesMode(m){manualesMode=m;document.getElementById('manualesBriefing').classList.toggle('hidden',m!=='briefing');renderManuales()}
-async function importManuales(ev){const f=ev.target.files[0];if(!f)return;const data=JSON.parse(await f.text());if(!data.cards&&!data.questions)throw alert('Archivo no válido');localStorage.setItem('rtf_manuales_datos',JSON.stringify(data));renderManuales();alert('Datos manuales importados en este dispositivo')}
+async function importManuales(ev){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;try{let txt=await f.text();txt=txt.replace(/^\uFEFF/,'').trim();let data;try{data=JSON.parse(txt)}catch(e){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<=a)throw e;data=JSON.parse(txt.slice(a,b+1))}if(!data||(!Array.isArray(data.cards)&&!Array.isArray(data.questions)))throw new Error('sin tarjetas/preguntas');localStorage.setItem('rtf_manuales_datos',JSON.stringify(data));renderManuales();alert('Datos manuales importados en este dispositivo: '+(data.cards?.length||0)+' tarjetas y '+(data.questions?.length||0)+' preguntas')}catch(e){alert('No pude importar ese archivo. Elige el archivo de datos de manuales (.json o .txt). Detalle: '+(e&&e.message?e.message:e))}}
 function clearManuales(){if(confirm('¿Borrar datos manuales de este dispositivo?')){localStorage.removeItem('rtf_manuales_datos');renderManuales()}}
 function markCard(id,ok){let p=JSON.parse(localStorage.getItem('rtf_manuales_progreso')||'{}');p[id]=ok?'sabe':'falla';localStorage.setItem('rtf_manuales_progreso',JSON.stringify(p));renderManuales()}
 function exportManualesProgress(){const b=new Blob([localStorage.getItem('rtf_manuales_progreso')||'{}'],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='progreso-manuales.json';a.click()}
