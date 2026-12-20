@@ -107,6 +107,7 @@
         <button id="tabBtnLimitations" onclick="switchTab('limitations')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
           Limits
         </button>
+        <button id="tabBtnManuales" onclick="switchTab('manuales')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">📚 Manuales</button>
         <button id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Día / noche" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">☀️ Día</button>
         <button onclick="syncNowWithFirebase()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
           Sync Firebase
@@ -371,6 +372,40 @@
       </div>
 
       <div id="limitationsContentContainer" class="space-y-3 tabular-nums"></div>
+    </section>
+
+    <section id="viewManuales" class="hidden space-y-4">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="text-lg font-bold text-white">📚 Manuales / Estudio offline</h2>
+        <p class="text-sm text-slate-300">Importa el archivo de datos privado en este dispositivo. No se sube a Firebase ni va en el código público. Después funciona sin internet.</p>
+        <div class="flex flex-wrap gap-2">
+          <label class="px-4 py-2 rounded-xl bg-sky-600 text-white font-semibold cursor-pointer">📥 Importar datos manuales<input id="manualesFile" type="file" accept=".json,application/json" class="hidden" onchange="importManuales(event)"></label>
+          <button onclick="exportManualesProgress()" class="px-4 py-2 rounded-xl bg-panel2 border border-slate-700 text-white">Exportar progreso</button>
+          <button onclick="clearManuales()" class="px-4 py-2 rounded-xl bg-panel2 border border-red-800 text-red-300">Borrar datos importados</button>
+        </div>
+        <div id="manualesMeta" class="text-sm text-amber-300">Sin datos importados todavía.</div>
+        <input id="manualesSearch" oninput="renderManuales()" placeholder="Buscar: ETOPS, combustible, LVO, mercancías peligrosas…" class="w-full bg-panel2 border border-slate-700 rounded-xl px-4 py-3 text-white text-base">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setManualesMode('cards')" class="px-3 py-2 rounded-lg bg-emerald-700 text-white">Tarjetas</button>
+          <button onclick="setManualesMode('questions')" class="px-3 py-2 rounded-lg bg-indigo-700 text-white">Preguntas simu</button>
+          <button onclick="setManualesMode('briefing')" class="px-3 py-2 rounded-lg bg-amber-700 text-white">Briefing personal</button>
+        </div>
+      </div>
+      <div id="manualesBriefing" class="hidden bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h3 class="font-bold text-white">Briefing personal del vuelo</h3>
+        <div class="grid sm:grid-cols-3 gap-2">
+          <input id="briefOrigin" placeholder="Origen ICAO" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase">
+          <input id="briefDest" placeholder="Destino ICAO" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase">
+          <input id="briefAlt" placeholder="Alternativo ICAO" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase">
+        </div>
+        <label class="block text-slate-200"><input id="briefEtops" type="checkbox"> Vuelo ETOPS</label>
+        <label class="block text-slate-200"><input id="briefLvo" type="checkbox"> Posible LVO / baja visibilidad</label>
+        <label class="block text-slate-200"><input id="briefDeice" type="checkbox"> Deshielo / contaminación</label>
+        <button onclick="renderBriefing()" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-semibold">Generar briefing</button>
+        <div id="briefingOut" class="space-y-2 text-slate-100"></div>
+      </div>
+      <div id="manualesList" class="space-y-3"></div>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · Manuales v1</p>
     </section>
 
   </main>
@@ -2822,6 +2857,8 @@
       document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
       document.getElementById('viewAirports').classList.toggle('hidden', tab !== 'airports');
       document.getElementById('viewLimitations').classList.toggle('hidden', tab !== 'limitations');
+      document.getElementById('viewManuales').classList.toggle('hidden', tab !== 'manuales');
+      if(tab==='manuales') renderManuales();
 
       const activeCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition';
       const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
@@ -5105,5 +5142,18 @@ ${extraNote ? `Instrucción extra del usuario: ${extraNote}` : ''}`;
       }
     })();
   </script>
+<script>
+let manualesMode='cards';
+function escM(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function getManuales(){try{return JSON.parse(localStorage.getItem('rtf_manuales_datos')||'null')}catch(e){return null}}
+function setManualesMode(m){manualesMode=m;document.getElementById('manualesBriefing').classList.toggle('hidden',m!=='briefing');renderManuales()}
+async function importManuales(ev){const f=ev.target.files[0];if(!f)return;const data=JSON.parse(await f.text());if(!data.cards&&!data.questions)throw alert('Archivo no válido');localStorage.setItem('rtf_manuales_datos',JSON.stringify(data));renderManuales();alert('Datos manuales importados en este dispositivo')}
+function clearManuales(){if(confirm('¿Borrar datos manuales de este dispositivo?')){localStorage.removeItem('rtf_manuales_datos');renderManuales()}}
+function markCard(id,ok){let p=JSON.parse(localStorage.getItem('rtf_manuales_progreso')||'{}');p[id]=ok?'sabe':'falla';localStorage.setItem('rtf_manuales_progreso',JSON.stringify(p));renderManuales()}
+function exportManualesProgress(){const b=new Blob([localStorage.getItem('rtf_manuales_progreso')||'{}'],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='progreso-manuales.json';a.click()}
+function renderManuales(){const d=getManuales(),meta=document.getElementById('manualesMeta'),list=document.getElementById('manualesList');if(!meta)return;if(!d){meta.textContent='Sin datos importados todavía.';list.innerHTML='';return}meta.textContent=(d.title||'Manuales')+' · '+(d.revision||'')+' · '+(d.cards?.length||0)+' tarjetas · '+(d.questions?.length||0)+' preguntas';const q=(document.getElementById('manualesSearch').value||'').toLowerCase();const items=(manualesMode==='questions'?d.questions:d.cards)||[];const prog=JSON.parse(localStorage.getItem('rtf_manuales_progreso')||'{}');list.innerHTML=items.filter(x=>JSON.stringify(x).toLowerCase().includes(q)).map(x=>`<article class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-2"><div class="text-xs text-sky-300">${escM(x.block||'')} · ${escM(x.ref||'')}</div><h3 class="text-white font-bold text-base">${escM(x.q||x.question||x.title)}</h3><details><summary class="text-emerald-300 font-semibold cursor-pointer">Ver respuesta</summary><p class="text-slate-100 whitespace-pre-wrap mt-2">${escM(x.a||x.answer||'')}</p></details><div class="flex gap-2"><button onclick="markCard('${escM(x.id)}',true)" class="px-3 py-1 rounded bg-emerald-700 text-white">✅ Lo sé</button><button onclick="markCard('${escM(x.id)}',false)" class="px-3 py-1 rounded bg-red-800 text-white">❌ Falla</button><span class="text-amber-300">${escM(prog[x.id]||'')}</span></div></article>`).join('')||'<p class="text-slate-300">Sin resultados.</p>'}
+function renderBriefing(){const d=getManuales();const out=document.getElementById('briefingOut');const o=document.getElementById('briefOrigin').value.toUpperCase(),de=document.getElementById('briefDest').value.toUpperCase(),al=document.getElementById('briefAlt').value.toUpperCase();let tags=['combustible','mínimos','alternativo'];if(document.getElementById('briefEtops').checked)tags.push('ETOPS');if(document.getElementById('briefLvo').checked)tags.push('LVO','visibilidad reducida');if(document.getElementById('briefDeice').checked)tags.push('deshielo','contaminación');let cards=(d?.cards||[]).filter(c=>tags.some(t=>JSON.stringify(c).toLowerCase().includes(t.toLowerCase()))).slice(0,12);out.innerHTML=`<p><b>${escM(o)} → ${escM(de)}</b> · Alternativo ${escM(al)}</p>`+cards.map(c=>`<div class="border border-slate-700 rounded-xl p-3"><b>${escM(c.q)}</b><p class="whitespace-pre-wrap">${escM(c.a)}</p><small class="text-sky-300">${escM(c.ref)}</small></div>`).join('')+(cards.length?'':'<p>Importa datos para briefing con referencias.</p>')}
+document.addEventListener('DOMContentLoaded',renderManuales);
+</script>
 </body>
 </html>
