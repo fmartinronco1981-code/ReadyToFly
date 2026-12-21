@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.0.1 · login y sincronización</title>
+  <title>Ready to Fly v2.0.2 · login y sincronización</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -76,14 +76,29 @@
     html.light [class*="bg-emerald-5"] { background-color:#d1fae5 !important; }
     html.light [class*="bg-amber-5"] { background-color:#fef3c7 !important; }
     html.light [class*="bg-rose-5"] { background-color:#ffe4e6 !important; }
+
+    /* v2.0.2 semáforo Fleet intenso, también en modo día */
+    .rtf-dot { box-shadow:0 0 0 2px rgba(255,255,255,.9), 0 1px 4px rgba(0,0,0,.45); }
+    .rtf-dot-green { background-color:#00a651 !important; }
+    .rtf-dot-amber { background-color:#ff9800 !important; }
+    .rtf-dot-red { background-color:#e60023 !important; }
+    .rtf-dot-blue { background-color:#0077cc !important; }
+    .rtf-dot-gray { background-color:#52677d !important; }
+    .rtf-pill { color:#ffffff !important; font-weight:800 !important; box-shadow:0 2px 5px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.35); }
+    .rtf-pill-green { background-color:#008f46 !important; border-color:#006b34 !important; }
+    .rtf-pill-amber { background-color:#e67e00 !important; border-color:#b85c00 !important; }
+    .rtf-pill-red { background-color:#d9001b !important; border-color:#a80015 !important; }
+    .rtf-pill-blue { background-color:#006bb3 !important; border-color:#00517f !important; }
+    .rtf-pill-gray { background-color:#52677d !important; border-color:#3d4e61 !important; }
+    html.light .rtf-dot { box-shadow:0 0 0 2px #ffffff, 0 0 0 3px rgba(11,27,43,.35), 0 2px 5px rgba(11,27,43,.4); }
     #aiLiveFeedbackBanner { font-size:15px !important; font-weight:700 !important; line-height:1.45 !important; }
-    /* v2.0.1 login: sin sesión no se ve ningún dato */
+    /* v2.0.2 login: sin sesión no se ve ningún dato */
     body > *:not(#rtfAuthGate) { visibility:hidden !important; }
     body.rtf-auth-ok > *:not(#rtfAuthGate) { visibility:visible !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-sky-500/30">
-  <!-- v2.0.1 LOGIN FIREBASE. La apiKey es pública (identifica el proyecto, no es secreta):
+  <!-- v2.0.2 LOGIN FIREBASE. La apiKey es pública (identifica el proyecto, no es secreta):
        se pega en FIREBASE_CONFIG o la app la pide la primera vez en cada aparato.
        La seguridad la dan Authentication + reglas users/<uid>. Sin registro público. -->
   <script>
@@ -119,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.0.1 login y sincronización</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.0.2 login y sincronización</p>
     </div>
   </div>
   <script>
@@ -255,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.0.1</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.0.2</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -580,7 +595,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.0.1 login y sincronización · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.0.2 login y sincronización · Manuales v1</p>
     </section>
 
   </main>
@@ -2764,7 +2779,7 @@
       return out;
     }
 
-    // ==================== SINCRONIZACIÓN v2.0.1 (login + pull antes de push) ====================
+    // ==================== SINCRONIZACIÓN v2.0.2 (login + pull antes de push) ====================
     // Datos que sincronizan: flights + fleet + airports. Manuales y clave IA: SOLO local.
     // Regla de oro: nunca sellar el estado local como "nuevo" antes de descargar.
     // Solo un cambio real marca dirty; abrir/sincronizar/seleccionar no pisa al otro aparato.
@@ -3221,8 +3236,8 @@
       if (String(valueStr || '').trim().toLowerCase() === 'ilimitado') {
         return {
           badgeText: 'Ilimitado',
-          dotClass: 'bg-sky-400',
-          pillClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          dotClass: 'rtf-dot rtf-dot-blue',
+          pillClass: 'rtf-pill rtf-pill-blue',
           daysInfo: 'Sin caducidad'
         };
       }
@@ -3230,8 +3245,8 @@
       if (!exp) {
         return {
           badgeText: valueStr,
-          dotClass: 'bg-slate-400',
-          pillClass: 'bg-slate-700/50 text-slate-300 border-slate-600',
+          dotClass: 'rtf-dot rtf-dot-gray',
+          pillClass: 'rtf-pill rtf-pill-gray',
           daysInfo: ''
         };
       }
@@ -3239,23 +3254,23 @@
       if (diffDays < 0) {
         return {
           badgeText: `${valueStr} · Caducado`,
-          dotClass: 'bg-rose-500',
-          pillClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+          dotClass: 'rtf-dot rtf-dot-red',
+          pillClass: 'rtf-pill rtf-pill-red',
           daysInfo: `Caducado hace ${Math.abs(diffDays)} d`
         };
       }
       if (diffDays <= 15) {
         return {
           badgeText: `${valueStr} · ≤15d`,
-          dotClass: 'bg-amber-400',
-          pillClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+          dotClass: 'rtf-dot rtf-dot-amber',
+          pillClass: 'rtf-pill rtf-pill-amber',
           daysInfo: `Vence en ${diffDays} d`
         };
       }
       return {
         badgeText: `${valueStr} · Vigente`,
-        dotClass: 'bg-emerald-500',
-        pillClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+        dotClass: 'rtf-dot rtf-dot-green',
+        pillClass: 'rtf-pill rtf-pill-green',
         daysInfo: `${diffDays} d restantes`
       };
     }
@@ -4110,9 +4125,9 @@
         if (diffDays < 0) hasRed = true;
         else if (diffDays <= 15) hasYellow = true;
       }
-      if (hasRed) return 'bg-rose-500';
-      if (hasYellow) return 'bg-amber-400';
-      return 'bg-emerald-500';
+      if (hasRed) return 'rtf-dot rtf-dot-red';
+      if (hasYellow) return 'rtf-dot rtf-dot-amber';
+      return 'rtf-dot rtf-dot-green';
     }
 
     function selectFleetAircraft(reg) {
