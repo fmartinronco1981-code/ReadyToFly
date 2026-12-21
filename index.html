@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly — Flights, Fleet, Airports & Limits</title>
+  <title>Ready to Fly v2.0.1 · login y sincronización</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -74,16 +77,185 @@
     html.light [class*="bg-amber-5"] { background-color:#fef3c7 !important; }
     html.light [class*="bg-rose-5"] { background-color:#ffe4e6 !important; }
     #aiLiveFeedbackBanner { font-size:15px !important; font-weight:700 !important; line-height:1.45 !important; }
+    /* v2.0.1 login: sin sesión no se ve ningún dato */
+    body > *:not(#rtfAuthGate) { visibility:hidden !important; }
+    body.rtf-auth-ok > *:not(#rtfAuthGate) { visibility:visible !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-sky-500/30">
+  <!-- v2.0.1 LOGIN FIREBASE. La apiKey es pública (identifica el proyecto, no es secreta):
+       se pega en FIREBASE_CONFIG o la app la pide la primera vez en cada aparato.
+       La seguridad la dan Authentication + reglas users/<uid>. Sin registro público. -->
+  <script>
+    const RTF_FIREBASE_CONFIG = {
+      apiKey: "PEGA_AQUI_TU_API_KEY",
+      authDomain: "readytofly-a3de9.firebaseapp.com",
+      databaseURL: "https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "readytofly-a3de9"
+    };
+    window.__rtfAuthUser = null;
+    (function () {
+      try {
+        const saved = JSON.parse(localStorage.getItem("rtf_fb_cfg_v1") || "{}");
+        if ((!RTF_FIREBASE_CONFIG.apiKey || RTF_FIREBASE_CONFIG.apiKey.startsWith("PEGA_AQUI")) && saved.apiKey) {
+          RTF_FIREBASE_CONFIG.apiKey = saved.apiKey;
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <div id="rtfAuthGate" style="position:fixed;inset:0;z-index:99999;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif">
+    <div style="background:#fff;border-radius:20px;padding:28px;max-width:380px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.4)">
+      <h1 style="font-size:22px;font-weight:800;margin:0 0 4px;color:#0f172a">Ready to Fly</h1>
+      <p style="font-size:14px;color:#64748b;margin:0 0 18px">Entra con tu correo y contraseña. La sesión se queda guardada en este aparato y los datos se sincronizan entre móvil y tablet.</p>
+      <div id="rtfAuthSetupBox" style="display:none;margin-bottom:14px">
+        <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:4px">Configuración inicial (solo la primera vez en este aparato)</label>
+        <input id="rtfAuthApiKey" type="text" autocomplete="off" placeholder="apiKey de Firebase (AIza...)" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;font-size:14px">
+        <p style="font-size:12px;color:#64748b;margin:6px 0 0">Proyecto readytofly-a3de9 &gt; Configuración del proyecto &gt; Tus apps &gt; app web. No es una contraseña.</p>
+      </div>
+      <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:4px">Correo</label>
+      <input id="rtfAuthEmail" type="email" autocomplete="username" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;margin-bottom:12px;font-size:15px">
+      <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:4px">Contraseña</label>
+      <input id="rtfAuthPass" type="password" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:12px;margin-bottom:14px;font-size:15px">
+      <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
+      <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
+      <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.0.1 login y sincronización</p>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const gate = document.getElementById("rtfAuthGate");
+      const msg = document.getElementById("rtfAuthMsg");
+      const emailInp = document.getElementById("rtfAuthEmail");
+      const passInp = document.getElementById("rtfAuthPass");
+      const apiKeyInp = document.getElementById("rtfAuthApiKey");
+      const setupBox = document.getElementById("rtfAuthSetupBox");
+      document.body.style.overflow = "hidden";
+      try { emailInp.value = localStorage.getItem("rtf_auth_email_v1") || ""; } catch (e) {}
+      function configured() {
+        return RTF_FIREBASE_CONFIG.apiKey && !RTF_FIREBASE_CONFIG.apiKey.startsWith("PEGA_AQUI");
+      }
+      if (!configured()) setupBox.style.display = "block";
+      function rememberedSession() {
+        try {
+          const r = JSON.parse(localStorage.getItem("rtf_auth_remembered_v1") || "null");
+          return (r && r.uid && r.email) ? r : null;
+        } catch (e) { return null; }
+      }
+      function grantLocalOffline() {
+        // Solo un aparato que ya entró con sesión verificada puede abrir en local sin conexión.
+        // No sincroniza hasta que Firebase vuelva a verificar la sesión con internet.
+        if (!rememberedSession()) return false;
+        gate.style.display = "none";
+        document.body.style.overflow = "";
+        document.body.classList.add("rtf-auth-ok");
+        return true;
+      }
+      window.addEventListener("offline", function () { grantLocalOffline(); });
+      window.addEventListener("online", function () {
+        if (!window.__rtfAuthUser) {
+          document.body.classList.remove("rtf-auth-ok");
+          gate.style.display = "flex";
+          document.body.style.overflow = "hidden";
+          startAuthListener();
+        }
+      });
+      function ensureApp() {
+        if (!configured()) {
+          const k = (apiKeyInp.value || "").trim();
+          if (!k) { msg.textContent = "Pega primero la apiKey de Firebase (configuración inicial)."; return false; }
+          RTF_FIREBASE_CONFIG.apiKey = k;
+          try {
+            const saved = JSON.parse(localStorage.getItem("rtf_fb_cfg_v1") || "{}");
+            saved.apiKey = k;
+            localStorage.setItem("rtf_fb_cfg_v1", JSON.stringify(saved));
+          } catch (e) {}
+          setupBox.style.display = "none";
+        }
+        if (!window.firebase) { msg.textContent = "Sin conexión para cargar el acceso. Revisa internet."; return false; }
+        if (!firebase.apps.length) firebase.initializeApp(RTF_FIREBASE_CONFIG);
+        return true;
+      }
+      function showError(err) {
+        const code = (err && err.code) || "";
+        const texts = {
+          "auth/invalid-credential": "Correo o contraseña incorrectos.",
+          "auth/wrong-password": "Contraseña incorrecta.",
+          "auth/user-not-found": "No existe cuenta con ese correo. Créala en Firebase Console.",
+          "auth/weak-password": "La contraseña debe tener al menos 6 caracteres.",
+          "auth/invalid-email": "El correo no es válido.",
+          "auth/operation-not-allowed": "Activa Correo/contraseña en Firebase Console > Authentication.",
+          "auth/network-request-failed": "Sin conexión. Revisa internet e inténtalo otra vez.",
+          "auth/too-many-requests": "Demasiados intentos. Espera unos minutos."
+        };
+        msg.style.color = "#dc2626";
+        msg.textContent = texts[code] || ("Error: " + ((err && err.message) || code));
+      }
+      function credentials(needPass) {
+        const email = emailInp.value.trim();
+        const pass = passInp.value;
+        if (!email || (needPass && !pass)) { msg.textContent = "Escribe correo y contraseña."; return null; }
+        try { localStorage.setItem("rtf_auth_email_v1", email); } catch (e) {}
+        return { email: email, pass: pass };
+      }
+      function startAuthListener() {
+        if (window.__rtfAuthListenerStarted || !ensureApp()) return;
+        window.__rtfAuthListenerStarted = true;
+        const auth = firebase.auth();
+        auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
+        auth.onAuthStateChanged(function (user) {
+          window.__rtfAuthUser = user || null;
+          if (user) {
+            try { localStorage.setItem("rtf_auth_remembered_v1", JSON.stringify({ uid: user.uid, email: user.email || "", lastVerifiedAt: Date.now() })); } catch (e) {}
+            gate.style.display = "none";
+            document.body.style.overflow = "";
+            document.body.classList.add("rtf-auth-ok");
+            passInp.value = "";
+            if (typeof window.__rtfOnAuthReady === "function") window.__rtfOnAuthReady(user);
+          } else if (!navigator.onLine && grantLocalOffline()) {
+            // Sesión recordada + sin conexión: datos locales, sin sincronizar.
+          } else {
+            try { localStorage.removeItem("rtf_auth_remembered_v1"); } catch (e) {}
+            document.body.classList.remove("rtf-auth-ok");
+            gate.style.display = "flex";
+            document.body.style.overflow = "hidden";
+          }
+        });
+      }
+      document.getElementById("rtfAuthLoginBtn").addEventListener("click", function () {
+        if (!ensureApp()) return;
+        const c = credentials(true); if (!c) return;
+        startAuthListener();
+        msg.style.color = "#475569"; msg.textContent = "Entrando...";
+        const auth = firebase.auth();
+        auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+          .then(function () { return auth.signInWithEmailAndPassword(c.email, c.pass); })
+          .catch(showError);
+      });
+      document.getElementById("rtfAuthResetBtn").addEventListener("click", function () {
+        if (!ensureApp()) return;
+        const c = credentials(false); if (!c) return;
+        firebase.auth().sendPasswordResetEmail(c.email).then(function () {
+          msg.style.color = "#047857";
+          msg.textContent = "Te he enviado un correo para cambiar la contraseña.";
+        }).catch(showError);
+      });
+      passInp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") document.getElementById("rtfAuthLoginBtn").click();
+      });
+      if (!navigator.onLine) grantLocalOffline();
+      if (configured()) startAuthListener();
+      else if (!navigator.onLine) grantLocalOffline();
+    })();
+  </script>
+
 
   <!-- Top Bar -->
   <header id="topHeader" class="sticky top-0 z-30 bg-panel/95 backdrop-blur border-b border-slate-800 px-4 py-3">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly</h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.0.1</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -107,12 +279,13 @@
         <button id="tabBtnLimitations" onclick="switchTab('limitations')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
           Limits
         </button>
-        <button id="tabBtnManuals" onclick="switchTab('manuals')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
-          Manuales
-        </button>
+        <button id="tabBtnManuales" onclick="switchTab('manuales')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">📚 Manuales</button>
         <button id="themeToggleBtn" type="button" onclick="toggleTheme()" title="Día / noche" class="px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-panel2 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">☀️ Día</button>
         <button onclick="syncNowWithFirebase()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
-          Sync Firebase
+          🔄 Sincronizar
+        </button>
+        <button onclick="downloadLocalBackup()" title="Descargar copia de seguridad de este aparato" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-panel2 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Copia
         </button>
       </nav>
     </div>
@@ -282,11 +455,6 @@
         <div id="secDispatchNotesAndDdl" class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs"></div>
       </div>
 
-      <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
-        <h2 class="text-sm font-bold uppercase tracking-wider text-orange-400">9. Briefing personal (Bicho)</h2>
-        <div id="secPersonalBriefing" class="space-y-2 text-[15px] leading-relaxed"></div>
-      </div>
-
     </section>
 
     <!-- ==================== TAB: FLEET ==================== -->
@@ -338,43 +506,6 @@
       </div>
     </section>
 
-    <!-- ==================== TAB: MANUALES ==================== -->
-    <section id="viewManuals" class="hidden space-y-4">
-      <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
-        <h2 class="text-lg font-bold">Manuales · consulta offline</h2>
-        <p class="text-sm">Importa el archivo privado <b>manuales-oma-datos-privado.json</b> en este dispositivo. No se sube a Firebase ni va en el código público. Después funciona sin internet y cada resultado lleva documento, página del manual y revisión.</p>
-        <div class="flex flex-wrap gap-2">
-          <label class="px-4 py-2 rounded-xl bg-sky-600 text-white font-semibold cursor-pointer">Importar datos manuales<input id="manualsFileInput" type="file" accept=".json,application/json" class="hidden" onchange="importManualsData(this)"></label>
-          <button onclick="clearManualsData()" class="px-4 py-2 rounded-xl bg-rose-700 text-white font-semibold">Borrar datos importados</button>
-        </div>
-        <div id="manualsStatus" class="text-base font-semibold">Sin datos importados todavía.</div>
-        <input id="manualsSearch" type="search" placeholder="Buscar: ETOPS, combustible, deshielo, pasajero conflictivo…" class="w-full px-4 py-3 rounded-xl bg-slatebg border border-slate-700 text-base" oninput="searchManuals()">
-        <div class="flex flex-wrap gap-2">
-          <button onclick="quickManualSearch('combustible contingencia')" class="px-3 py-1.5 rounded-lg bg-panel2 border border-slate-700 font-semibold">Combustible</button>
-          <button onclick="quickManualSearch('ETOPS alternativo')" class="px-3 py-1.5 rounded-lg bg-panel2 border border-slate-700 font-semibold">ETOPS</button>
-          <button onclick="quickManualSearch('deshielo contaminación')" class="px-3 py-1.5 rounded-lg bg-panel2 border border-slate-700 font-semibold">Deshielo</button>
-          <button onclick="quickManualSearch('mercancías peligrosas')" class="px-3 py-1.5 rounded-lg bg-panel2 border border-slate-700 font-semibold">Mercancías peligrosas</button>
-          <button onclick="quickManualSearch('visibilidad reducida LVO')" class="px-3 py-1.5 rounded-lg bg-panel2 border border-slate-700 font-semibold">LVO</button>
-        </div>
-        <div class="border-t border-slate-700 pt-3 space-y-3">
-          <h3 class="text-base font-bold">Briefing personal de vuelo</h3>
-          <div class="grid grid-cols-3 gap-2">
-            <input id="briefOrigin" placeholder="Origen ICAO" class="px-3 py-2 rounded-xl bg-slatebg border border-slate-700 text-base uppercase">
-            <input id="briefDest" placeholder="Destino ICAO" class="px-3 py-2 rounded-xl bg-slatebg border border-slate-700 text-base uppercase">
-            <input id="briefAlt" placeholder="Alternativo ICAO" class="px-3 py-2 rounded-xl bg-slatebg border border-slate-700 text-base uppercase">
-          </div>
-          <div class="flex flex-wrap gap-4 text-base font-semibold">
-            <label><input id="briefEtops" type="checkbox"> Vuelo ETOPS</label>
-            <label><input id="briefLvo" type="checkbox"> Posible LVO</label>
-            <label><input id="briefDeice" type="checkbox"> Deshielo</label>
-          </div>
-          <button onclick="generatePersonalBriefing()" class="px-4 py-2 rounded-xl bg-orange-600 text-white font-bold">Generar briefing</button>
-          <div id="briefingResults" class="space-y-3"></div>
-        </div>
-        <div id="manualsResults" class="space-y-3"></div>
-      </div>
-    </section>
-
     <!-- ==================== TAB: LIMITS ==================== -->
     <section id="viewLimitations" class="hidden space-y-4">
       <div id="limitsSubTabsSticky" class="sticky z-20 bg-panel/95 backdrop-blur border border-slate-800 rounded-2xl px-3 py-2 shadow-md shadow-black/30">
@@ -416,6 +547,40 @@
       </div>
 
       <div id="limitationsContentContainer" class="space-y-3 tabular-nums"></div>
+    </section>
+
+    <section id="viewManuales" class="hidden space-y-4">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h2 class="text-lg font-bold text-white">📚 Manuales / Estudio offline</h2>
+        <p class="text-sm text-slate-300">Importa el archivo de datos privado en este dispositivo. No se sube a Firebase ni va en el código público. Después funciona sin internet.</p>
+        <div class="flex flex-wrap gap-2">
+          <label class="px-4 py-2 rounded-xl bg-sky-600 text-white font-semibold cursor-pointer">📥 Importar datos manuales<input id="manualesFile" type="file" class="hidden" onchange="importManuales(event)"></label>
+          <button onclick="exportManualesProgress()" class="px-4 py-2 rounded-xl bg-panel2 border border-slate-700 text-white">Exportar progreso</button>
+          <button onclick="clearManuales()" class="px-4 py-2 rounded-xl bg-panel2 border border-red-800 text-red-300">Borrar datos importados</button>
+        </div>
+        <div id="manualesMeta" class="text-sm text-amber-300">Sin datos importados todavía.</div>
+        <input id="manualesSearch" oninput="renderManuales()" placeholder="Buscar: ETOPS, combustible, LVO, mercancías peligrosas…" class="w-full bg-panel2 border border-slate-700 rounded-xl px-4 py-3 text-white text-base">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="setManualesMode('cards')" class="px-3 py-2 rounded-lg bg-emerald-700 text-white">Tarjetas</button>
+          <button onclick="setManualesMode('questions')" class="px-3 py-2 rounded-lg bg-indigo-700 text-white">Preguntas simu</button>
+          <button onclick="setManualesMode('briefing')" class="px-3 py-2 rounded-lg bg-amber-700 text-white">Briefing personal</button>
+        </div>
+      </div>
+      <div id="manualesBriefing" class="hidden bg-panel border border-slate-800 rounded-2xl p-4 space-y-3">
+        <h3 class="font-bold text-white">Briefing personal del vuelo</h3>
+        <div class="grid sm:grid-cols-3 gap-2">
+          <input id="briefOrigin" placeholder="Origen ICAO" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase">
+          <input id="briefDest" placeholder="Destino ICAO" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase">
+          <input id="briefAlt" placeholder="Alternativo ICAO" class="bg-panel2 border border-slate-700 rounded-xl px-3 py-2 text-white uppercase">
+        </div>
+        <label class="block text-slate-200"><input id="briefEtops" type="checkbox"> Vuelo ETOPS</label>
+        <label class="block text-slate-200"><input id="briefLvo" type="checkbox"> Posible LVO / baja visibilidad</label>
+        <label class="block text-slate-200"><input id="briefDeice" type="checkbox"> Deshielo / contaminación</label>
+        <button onclick="renderBriefing()" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-semibold">Generar briefing</button>
+        <div id="briefingOut" class="space-y-2 text-slate-100"></div>
+      </div>
+      <div id="manualesList" class="space-y-3"></div>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.0.1 login y sincronización · Manuales v1</p>
     </section>
 
   </main>
@@ -1028,6 +1193,8 @@
     const API_KEY_STORAGE = 'rtf_gemini_api_key_local_v1';
     const STATE_STORAGE_KEY = 'rtf_offline_state_v13';
     const FIREBASE_DB_URL = 'https://readytofly-a3de9-default-rtdb.europe-west1.firebasedatabase.app';
+    const SYNC_META_KEY = 'rtf_sync_meta_v2';
+    const SYNC_BACKUP_KEY = 'rtf_backup_antes_sync_v2';
 
     const FLIGHT_SECTIONS = [
       { key: 'all', label: 'Todas las secciones' },
@@ -2505,7 +2672,6 @@
           ? rawFlight.opsEngineerData
           : base.opsEngineerData,
         dispatchNotes: Array.isArray(rawFlight.dispatchNotes) ? rawFlight.dispatchNotes : base.dispatchNotes,
-        personalBriefing: Array.isArray(rawFlight.personalBriefing) ? rawFlight.personalBriefing : (base.personalBriefing || []),
         escapeRoutes: Array.isArray(rawFlight.escapeRoutes) ? rawFlight.escapeRoutes : base.escapeRoutes,
         ddlItems: Array.isArray(rawFlight.ddlItems) ? rawFlight.ddlItems : base.ddlItems
       };
@@ -2581,7 +2747,6 @@
         out.operationsManualRef = inc.operationsManualRef || base.operationsManualRef;
       } else if (sectionKey === 'dispatch_ddl') {
         out.dispatchNotes = Array.isArray(inc.dispatchNotes) ? inc.dispatchNotes : base.dispatchNotes;
-        out.personalBriefing = Array.isArray(inc.personalBriefing) ? inc.personalBriefing : (base.personalBriefing || []);
         out.escapeRoutes = Array.isArray(inc.escapeRoutes) ? inc.escapeRoutes : base.escapeRoutes;
         out.ddlItems = Array.isArray(inc.ddlItems) ? inc.ddlItems : base.ddlItems;
       }
@@ -2599,8 +2764,39 @@
       return out;
     }
 
+    // ==================== SINCRONIZACIÓN v2.0.1 (login + pull antes de push) ====================
+    // Datos que sincronizan: flights + fleet + airports. Manuales y clave IA: SOLO local.
+    // Regla de oro: nunca sellar el estado local como "nuevo" antes de descargar.
+    // Solo un cambio real marca dirty; abrir/sincronizar/seleccionar no pisa al otro aparato.
+    let syncInFlight = null;
+    let syncListenerUid = null;
+    let syncStartGeneration = 0;
+
+    function getDeviceId() {
+      try {
+        let id = localStorage.getItem('rtf_device_id_v2');
+        if (!id) {
+          id = 'dev_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+          localStorage.setItem('rtf_device_id_v2', id);
+        }
+        return id;
+      } catch { return 'dev_local'; }
+    }
+
+    function getSyncMeta() {
+      try { return JSON.parse(localStorage.getItem(SYNC_META_KEY) || '{}') || {}; } catch { return {}; }
+    }
+    function setSyncMeta(patch) {
+      const meta = { ...getSyncMeta(), ...patch };
+      try { localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta)); } catch {}
+      return meta;
+    }
+
     function buildFullSnapshot() {
       return {
+        schemaVersion: 2,
+        revision: updatedAt ? `${updatedAt}-${getDeviceId()}` : '',
+        deviceId: getDeviceId(),
         activeFlightKey,
         selectedFleetReg,
         selectedAirportIcao,
@@ -2611,39 +2807,89 @@
       };
     }
 
+    function snapshotDataFingerprint(snap) {
+      if (!snap) return '';
+      try {
+        return JSON.stringify({ f: snap.flights || {}, fl: snap.fleet || [], a: snap.airports || {} });
+      } catch { return ''; }
+    }
+
+    function applySnapshotData(snap, keepSelections = true) {
+      if (!snap || typeof snap !== 'object') return false;
+      if (snap.flights && typeof snap.flights === 'object') {
+        flightsData = normalizeAllFlights(snap.flights);
+      }
+      if (Array.isArray(snap.fleet) && snap.fleet.length) {
+        fleetData = ensureFleetHasBaseEquipment(JSON.parse(JSON.stringify(snap.fleet)));
+      }
+      if (snap.airports && typeof snap.airports === 'object') {
+        airportsData = applyDispatchAirportUpdates(DEFAULT_AIRPORTS_DATA, snap.airports, { keepExistingManualNotes: true });
+        airportsData = mergeManualNotesOnly(airportsData, snap.airports);
+      }
+      if (!keepSelections || !flightsData[activeFlightKey]) {
+        if (snap.activeFlightKey && flightsData[snap.activeFlightKey]) activeFlightKey = snap.activeFlightKey;
+        else if (!flightsData[activeFlightKey]) activeFlightKey = Object.keys(flightsData)[0] || '';
+      }
+      if (!keepSelections && snap.selectedFleetReg) selectedFleetReg = snap.selectedFleetReg;
+      if (!fleetData.find(a => a.reg === selectedFleetReg)) selectedFleetReg = fleetData[0]?.reg || selectedFleetReg;
+      if (!keepSelections && snap.selectedAirportIcao && airportsData[snap.selectedAirportIcao]) {
+        selectedAirportIcao = snap.selectedAirportIcao;
+      }
+      updatedAt = Number(snap.updatedAt || 0);
+      return true;
+    }
+
+    function renderAllAfterSync() {
+      syncFlightSelectOptions();
+      renderFlight();
+      renderFleet();
+      renderAirports();
+    }
+
     function loadLocalState() {
       try {
         const raw = localStorage.getItem(STATE_STORAGE_KEY);
         if (!raw) return false;
         const parsed = JSON.parse(raw);
-        if (parsed.flights && typeof parsed.flights === 'object') {
-          flightsData = normalizeAllFlights(parsed.flights);
-        }
-        if (Array.isArray(parsed.fleet) && parsed.fleet.length) {
-          fleetData = ensureFleetHasBaseEquipment(parsed.fleet);
-        }
-        airportsData = applyDispatchAirportUpdates(DEFAULT_AIRPORTS_DATA, parsed.airports, { keepExistingManualNotes: true });
-        airportsData = mergeManualNotesOnly(airportsData, parsed.airports);
-        if (parsed.activeFlightKey && flightsData[parsed.activeFlightKey]) activeFlightKey = parsed.activeFlightKey;
-        else activeFlightKey = Object.keys(flightsData)[0] || '';
-        if (parsed.selectedFleetReg) selectedFleetReg = parsed.selectedFleetReg;
-        if (parsed.selectedAirportIcao && airportsData[parsed.selectedAirportIcao]) {
-          selectedAirportIcao = parsed.selectedAirportIcao;
-        }
-        updatedAt = Number(parsed.updatedAt || 0);
+        applySnapshotData(parsed, false);
         return true;
       } catch {
         return false;
       }
     }
 
-    function saveLocalState() {
-      updatedAt = Date.now();
+    function saveLocalState(markDirty = false) {
+      if (markDirty) {
+        updatedAt = Date.now();
+        const m = getSyncMeta();
+        setSyncMeta({ dirty: true, dirtyGeneration: Number(m.dirtyGeneration || 0) + 1 });
+      }
       const snapshot = buildFullSnapshot();
       try {
         localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(snapshot));
       } catch {}
       return snapshot;
+    }
+
+    function backupLocalBeforeOverwrite(reason) {
+      try {
+        const current = localStorage.getItem(STATE_STORAGE_KEY);
+        if (current) {
+          localStorage.setItem(SYNC_BACKUP_KEY, JSON.stringify({
+            savedAt: new Date().toISOString(), reason: reason || 'sync', state: JSON.parse(current)
+          }));
+        }
+      } catch {}
+    }
+
+    function downloadLocalBackup() {
+      const snapshot = buildFullSnapshot();
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `readytofly-copia-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }
 
     function setSyncBadge(text, mode = 'neutral') {
@@ -2659,95 +2905,277 @@
       el.textContent = text;
     }
 
+    function syncTimeLabel(ts) {
+      const d = new Date(ts || Date.now());
+      return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+
     function updateConnectivityUI() {
       const online = navigator.onLine;
       const badge = document.getElementById('offlineBadge');
+      if (!badge) return;
       if (online) {
         badge.textContent = 'Online · Offline-First';
         badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
       } else {
         badge.textContent = 'Sin conexión · Local';
         badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        setSyncBadge(getSyncMeta().dirty ? '📴 Sin conexión · sin subir' : '📴 Sin conexión · local', 'warn');
       }
     }
 
-    async function pushStateToFirebase() {
+    function currentAuthUser() {
+      return window.__rtfAuthUser || (window.firebase && firebase.apps.length ? firebase.auth().currentUser : null);
+    }
+
+    function syncRef() {
+      const user = currentAuthUser();
+      if (!user || !window.firebase || !firebase.apps.length) return null;
+      return firebase.database().ref(`users/${user.uid}/readyToFly`);
+    }
+
+    // Fusión cuando móvil y tablet cambiaron a la vez: unión de vuelos/aviones/aeropuertos.
+    // En un mismo dato distinto gana el aparato que lo cambió más tarde (certificado a certificado
+    // en Fleet, para que los chalecos del móvil no se pierdan por un cambio posterior en tablet).
+    function mergeSnapshots(localSnap, remoteSnap) {
+      const localNewer = Number(localSnap.updatedAt || 0) >= Number(remoteSnap.updatedAt || 0);
+      const newer = localNewer ? localSnap : remoteSnap;
+      const older = localNewer ? remoteSnap : localSnap;
+
+      const flights = {};
+      for (const key of new Set([...Object.keys(older.flights || {}), ...Object.keys(newer.flights || {})])) {
+        const o = (older.flights || {})[key];
+        const n = (newer.flights || {})[key];
+        if (!o || !n) { flights[key] = JSON.parse(JSON.stringify(n || o)); continue; }
+        const mergedFlight = { ...JSON.parse(JSON.stringify(o)), ...JSON.parse(JSON.stringify(n)) };
+        for (const listKey of ['dispatchNotes', 'escapeRoutes', 'ddlItems', 'opsEngineerData']) {
+          const seen = new Set();
+          const union = [];
+          for (const item of [...(Array.isArray(o[listKey]) ? o[listKey] : []), ...(Array.isArray(n[listKey]) ? n[listKey] : [])]) {
+            const k = JSON.stringify(item);
+            if (!seen.has(k)) { seen.add(k); union.push(item); }
+          }
+          if (union.length) mergedFlight[listKey] = union;
+        }
+        flights[key] = mergedFlight;
+      }
+
+      const fleetByReg = new Map();
+      const addAircraft = (ac, snapTs) => {
+        if (!ac || !ac.reg) return;
+        const reg = String(ac.reg).trim().toUpperCase();
+        if (!fleetByReg.has(reg)) {
+          fleetByReg.set(reg, { ...JSON.parse(JSON.stringify(ac)), reg, certificates: [] });
+        }
+        const target = fleetByReg.get(reg);
+        target.model = ac.model || target.model;
+        target.statusNote = ac.statusNote || target.statusNote;
+        for (const cert of (Array.isArray(ac.certificates) ? ac.certificates : [])) {
+          if (!cert || !cert.name) continue;
+          const { key, label } = getCanonicalFleetKeyAndLabel(cert.name);
+          const certTs = Number(cert.updatedAt || 0); // sin fecha propia = antiguo: no pisa una edición fechada del otro aparato
+          const idx = target.certificates.findIndex(c => getCanonicalFleetKeyAndLabel(c.name).key === key);
+          if (idx < 0) {
+            target.certificates.push({ ...cert, name: label || cert.name });
+          } else if (certTs >= Number(target.certificates[idx].updatedAt || 0)) {
+            target.certificates[idx] = { ...cert, name: label || cert.name };
+          }
+        }
+      };
+      for (const ac of (Array.isArray(older.fleet) ? older.fleet : [])) addAircraft(ac, older.updatedAt);
+      for (const ac of (Array.isArray(newer.fleet) ? newer.fleet : [])) addAircraft(ac, newer.updatedAt);
+
+      let airports = applyDispatchAirportUpdates(DEFAULT_AIRPORTS_DATA, older.airports || {}, { keepExistingManualNotes: true });
+      airports = mergeManualNotesOnly(airports, older.airports || {});
+      airports = applyDispatchAirportUpdates(airports, newer.airports || {}, { keepExistingManualNotes: true });
+      airports = mergeManualNotesOnly(airports, newer.airports || {});
+
+      return {
+        schemaVersion: 2,
+        revision: '',
+        deviceId: getDeviceId(),
+        activeFlightKey: newer.activeFlightKey || older.activeFlightKey,
+        selectedFleetReg: newer.selectedFleetReg || older.selectedFleetReg,
+        selectedAirportIcao: newer.selectedAirportIcao || older.selectedAirportIcao,
+        updatedAt: Math.max(Number(localSnap.updatedAt || 0), Number(remoteSnap.updatedAt || 0), Date.now()),
+        flights,
+        fleet: ensureFleetHasBaseEquipment(Array.from(fleetByReg.values())),
+        airports
+      };
+    }
+
+    async function pushSnapshotGuarded(snapshot, expectedRevision) {
+      const ref = syncRef();
+      if (!ref) throw new Error('sin sesión');
+      snapshot.revision = `${snapshot.updatedAt}-${getDeviceId()}`;
+      const result = await ref.transaction(current => {
+        const currentRevision = current ? String(current.revision || '') : '';
+        if (currentRevision !== String(expectedRevision || '')) return undefined; // abortar: otro aparato guardó antes
+        return snapshot;
+      });
+      return result.committed;
+    }
+
+    function markSynced(revision) {
+      const now = Date.now();
+      const editedDuringSync = Number(getSyncMeta().dirtyGeneration || 0) !== syncStartGeneration;
+      setSyncMeta({ dirty: editedDuringSync, baseRevision: revision || '', lastSyncAt: now, uid: currentAuthUser()?.uid || '' });
+      setSyncBadge(`✓ Sincronizado ${syncTimeLabel(now)}`, 'ok');
+    }
+
+    async function syncEngine(attempt = 0) {
+      const user = currentAuthUser();
+      if (!user) { setSyncBadge('Entra para sincronizar', 'warn'); return false; }
       if (!navigator.onLine) {
-        setSyncBadge('Guardado local (sin red)', 'warn');
+        setSyncBadge(getSyncMeta().dirty ? '📴 Sin conexión · sin subir' : '📴 Sin conexión · local', 'warn');
         return false;
       }
-      setSyncBadge('Subiendo a Firebase...', 'neutral');
-      try {
-        const snapshot = buildFullSnapshot();
-        const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(snapshot)
-        });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        setSyncBadge('Sincronizado con Firebase', 'ok');
+      syncStartGeneration = Number(getSyncMeta().dirtyGeneration || 0);
+      setSyncBadge('🔄 Sincronizando...', 'neutral');
+      const ref = syncRef();
+      const snap = await ref.once('value');
+      const remote = snap.val();
+      const meta = getSyncMeta();
+      const sameUserMeta = meta.uid === user.uid;
+      const baseRevision = sameUserMeta ? String(meta.baseRevision || '') : '';
+      const localSnap = buildFullSnapshot();
+
+      // Primera subida: la nube de este usuario está vacía. Sube ESTE aparato
+      // (por eso la guía dice: primero el móvil, que es el que está en verde).
+      if (!remote) {
+        if (!localSnap.updatedAt) { updatedAt = Date.now(); }
+        const toPush = buildFullSnapshot();
+        const committed = await pushSnapshotGuarded(toPush, '');
+        if (!committed && attempt < 2) return syncEngine(attempt + 1);
+        if (!committed) throw new Error('conflicto al subir');
+        saveLocalState(false);
+        markSynced(toPush.revision);
         return true;
-      } catch {
-        setSyncBadge('Solo local (revisar red/reglas)', 'warn');
-        return false;
       }
-    }
 
-    async function pullStateFromFirebase(applyIfNewer = true) {
-      if (!navigator.onLine) {
-        setSyncBadge('Modo sin conexión · Local', 'warn');
-        return false;
+      const remoteRevision = String(remote.revision || '');
+      const localDirty = sameUserMeta ? Boolean(meta.dirty) : false;
+      const neverSyncedHere = !sameUserMeta || !baseRevision;
+
+      if (remoteRevision === baseRevision && !localDirty) {
+        markSynced(remoteRevision);
+        return true;
       }
-      setSyncBadge('Consultando Firebase...', 'neutral');
-      try {
-        const resp = await fetch(`${FIREBASE_DB_URL}/readyToFly.json`);
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const remote = await resp.json();
-        if (!remote) {
-          await pushStateToFirebase();
+
+      // Este aparato nunca sincronizó y ya hay datos en la nube: no pisar en silencio.
+      if (neverSyncedHere && snapshotDataFingerprint(localSnap) !== snapshotDataFingerprint(remote)) {
+        const download = confirm(
+          'Ya hay datos de Ready to Fly en Firebase (de otro aparato).\n\n' +
+          'Aceptar = DESCARGAR esos datos en este aparato (lo normal en la tablet).\n' +
+          'Cancelar = SUBIR los datos de ESTE aparato (solo si este es el móvil bueno, en verde).'
+        );
+        backupLocalBeforeOverwrite(download ? 'primera-descarga' : 'primera-subida');
+        if (download && Number(getSyncMeta().dirtyGeneration || 0) !== syncStartGeneration && attempt < 3) return syncEngine(attempt + 1);
+        if (download) {
+          applySnapshotData(remote, false);
+          saveLocalState(false);
+          renderAllAfterSync();
+          markSynced(remoteRevision);
           return true;
         }
-        const remoteTs = Number(remote.updatedAt || 0);
-        if (applyIfNewer && remoteTs > updatedAt) {
-          if (remote.flights && typeof remote.flights === 'object') {
-            flightsData = normalizeAllFlights(remote.flights);
-          }
-          if (Array.isArray(remote.fleet) && remote.fleet.length) {
-            fleetData = ensureFleetHasBaseEquipment(remote.fleet);
-          }
-          airportsData = applyDispatchAirportUpdates(airportsData, remote.airports, { keepExistingManualNotes: true });
-          airportsData = mergeManualNotesOnly(airportsData, remote.airports);
-          if (remote.activeFlightKey && flightsData[remote.activeFlightKey]) activeFlightKey = remote.activeFlightKey;
-          else activeFlightKey = Object.keys(flightsData)[0] || '';
-          if (remote.selectedFleetReg) selectedFleetReg = remote.selectedFleetReg;
-          if (remote.selectedAirportIcao && airportsData[remote.selectedAirportIcao]) {
-            selectedAirportIcao = remote.selectedAirportIcao;
-          }
-          updatedAt = remoteTs;
-          localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(buildFullSnapshot()));
-          syncFlightSelectOptions();
-          renderFlight();
-          renderFleet();
-          renderAirports();
-        }
-        setSyncBadge('Firebase al día', 'ok');
+        updatedAt = Date.now();
+        const toPush = buildFullSnapshot();
+        const committed = await pushSnapshotGuarded(toPush, remoteRevision);
+        if (!committed && attempt < 2) return syncEngine(attempt + 1);
+        if (!committed) throw new Error('conflicto al subir');
+        saveLocalState(false);
+        markSynced(toPush.revision);
         return true;
-      } catch {
-        setSyncBadge('Local activo (sin acceso nube)', 'warn');
-        return false;
       }
+
+      // Solo cambió la nube: descargar (así la tablet recibe los chalecos del móvil).
+      if (!localDirty && remoteRevision !== baseRevision) {
+        if (Number(getSyncMeta().dirtyGeneration || 0) !== syncStartGeneration && attempt < 3) return syncEngine(attempt + 1);
+        backupLocalBeforeOverwrite('descarga');
+        applySnapshotData(remote, true);
+        saveLocalState(false);
+        renderAllAfterSync();
+        markSynced(remoteRevision);
+        return true;
+      }
+
+      // Solo cambió este aparato: subir, protegido contra guardados simultáneos.
+      if (localDirty && remoteRevision === baseRevision) {
+        const toPush = buildFullSnapshot();
+        const committed = await pushSnapshotGuarded(toPush, remoteRevision);
+        if (!committed && attempt < 2) return syncEngine(attempt + 1);
+        if (!committed) throw new Error('conflicto al subir');
+        markSynced(toPush.revision);
+        return true;
+      }
+
+      // Cambiaron los dos: fusionar sin perder vuelos, Fleet ni aeropuertos de ninguno.
+      if (Number(getSyncMeta().dirtyGeneration || 0) !== syncStartGeneration && attempt < 3) return syncEngine(attempt + 1);
+      backupLocalBeforeOverwrite('fusion');
+      const merged = mergeSnapshots(localSnap, remote);
+      applySnapshotData(merged, true);
+      updatedAt = merged.updatedAt;
+      const toPush = buildFullSnapshot();
+      const committed = await pushSnapshotGuarded(toPush, remoteRevision);
+      if (!committed && attempt < 2) return syncEngine(attempt + 1);
+      if (!committed) throw new Error('conflicto al fusionar');
+      saveLocalState(false);
+      renderAllAfterSync();
+      markSynced(toPush.revision);
+      setSyncBadge(`✓ Fusionado y sincronizado ${syncTimeLabel(Date.now())}`, 'ok');
+      return true;
     }
 
     async function syncNowWithFirebase() {
-      // Primero bajar: guardar antes pondría la fecha local como la más nueva
-      // y este dispositivo pisaría en Firebase lo sincronizado desde otro.
-      const pulled = await pullStateFromFirebase(true);
-      if (pulled) setSyncBadge('Firebase al día', 'ok');
+      if (syncInFlight) return syncInFlight;
+      syncInFlight = (async () => {
+        try {
+          let result = await syncEngine(0);
+          let guard = 0;
+          while (result && getSyncMeta().dirty && navigator.onLine && currentAuthUser() && guard < 3) {
+            guard++;
+            result = await syncEngine(0);
+          }
+          return result;
+        } catch (err) {
+          console.warn('ReadyToFly sync:', err);
+          setSyncBadge(navigator.onLine ? '⚠ Error al sincronizar · tocar Sincronizar' : '📴 Sin conexión · local', 'err');
+          return false;
+        } finally {
+          syncInFlight = null;
+        }
+      })();
+      return syncInFlight;
+    }
+
+    // Compatibilidad con llamadas antiguas: descargar = sincronizar (pull primero, nunca push a ciegas).
+    async function pullStateFromFirebase() {
+      return syncNowWithFirebase();
+    }
+    async function pushStateToFirebase() {
+      return syncNowWithFirebase();
     }
 
     async function persistBothLocalAndFirebase() {
-      saveLocalState();
-      await pushStateToFirebase();
+      saveLocalState(true);
+      setSyncBadge(navigator.onLine ? '⏳ Sin subir...' : '📴 Sin conexión · sin subir', 'warn');
+      await syncNowWithFirebase();
+    }
+
+    function startRealtimeSyncListener() {
+      const user = currentAuthUser();
+      if (!user || syncListenerUid === user.uid) return;
+      const ref = syncRef();
+      if (!ref) return;
+      syncListenerUid = user.uid;
+      ref.on('value', snap => {
+        const remote = snap.val();
+        if (!remote) return;
+        const meta = getSyncMeta();
+        if (meta.uid === user.uid && String(remote.revision || '') !== String(meta.baseRevision || '')) {
+          syncNowWithFirebase();
+        }
+      });
     }
 
     // ==================== HELPERS ====================
@@ -2870,7 +3298,8 @@
       document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
       document.getElementById('viewAirports').classList.toggle('hidden', tab !== 'airports');
       document.getElementById('viewLimitations').classList.toggle('hidden', tab !== 'limitations');
-      document.getElementById('viewManuals').classList.toggle('hidden', tab !== 'manuals');
+      document.getElementById('viewManuales').classList.toggle('hidden', tab !== 'manuales');
+      if(tab==='manuales') renderManuales();
 
       const activeCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition';
       const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
@@ -2879,118 +3308,16 @@
       document.getElementById('tabBtnFleet').className = tab === 'fleet' ? activeCls : inactiveCls;
       document.getElementById('tabBtnAirports').className = tab === 'airports' ? activeCls : inactiveCls;
       document.getElementById('tabBtnLimitations').className = tab === 'limitations' ? activeCls : inactiveCls;
-      document.getElementById('tabBtnManuals').className = tab === 'manuals' ? activeCls : inactiveCls;
 
       updateStickyOffsets();
       if (tab === 'fleet') renderFleet();
       if (tab === 'airports') renderAirports();
-      if (tab === 'manuals') renderManualsStatus();
       if (tab === 'limitations') {
         renderLimitations();
         updateStickyOffsets();
       }
     }
 
-
-    // ==================== MANUALES OFFLINE ====================
-    let manualsData = null;
-    try { const raw = localStorage.getItem('rtf_manuales_v1'); if (raw) manualsData = JSON.parse(raw); } catch {}
-    const MANUAL_SYNONYMS = {
-      'borracho': ['pasajero conflictivo','intoxicado','alcohol'],
-      'borracha': ['pasajero conflictivo','intoxicado','alcohol'],
-      'humo': ['humo','fuego'],
-      'quemado': ['humo','fuego','olor'],
-      'deshielo': ['deshielo','anti-hielo','contaminación'],
-      'niebla': ['visibilidad reducida','LVO','RVR'],
-      'combustible': ['combustible','fuel'],
-      'alternativo': ['alternativo','alternate'],
-      'mercancias': ['mercancías peligrosas'],
-      'peligrosas': ['mercancías peligrosas']
-    };
-    function normManualText(t) { return (t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
-    function renderManualsStatus() {
-      const el = document.getElementById('manualsStatus'); if (!el) return;
-      if (!manualsData || !manualsData.chunks) { el.textContent = 'Sin datos importados todavía. Importa manuales-oma-datos-privado.json.'; return; }
-      const docs = (manualsData.docs||[]).map(d => `${d.title} (${d.pages} págs${d.revisions&&d.revisions.length?', REV '+d.revisions.join('/'):''})`).join(' · ');
-      el.textContent = `${manualsData.chunks.length} páginas consultables · generado ${manualsData.generated||''} · ${docs}`;
-    }
-    async function importManualsData(input) {
-      const file = input.files && input.files[0]; if (!file) return;
-      try {
-        const data = JSON.parse(await file.text());
-        if (data.format !== 'readytofly-manuales-v1' || !Array.isArray(data.chunks)) throw new Error('formato no válido');
-        manualsData = data;
-        try { localStorage.setItem('rtf_manuales_v1', JSON.stringify(data)); } catch { alert('Datos importados para esta sesión, pero no caben en el almacenamiento del navegador: habrá que reimportarlos al reabrir.'); }
-        renderManualsStatus(); searchManuals();
-      } catch (e) { alert('No se pudo importar: ' + e.message); }
-      input.value = '';
-    }
-    function clearManualsData() {
-      if (!confirm('¿Borrar los datos de manuales importados en este dispositivo?')) return;
-      manualsData = null; try { localStorage.removeItem('rtf_manuales_v1'); } catch {}
-      document.getElementById('manualsResults').innerHTML = ''; renderManualsStatus();
-    }
-    function quickManualSearch(q) { document.getElementById('manualsSearch').value = q; searchManuals(); }
-    function searchManuals() {
-      const box = document.getElementById('manualsResults'); if (!box) return;
-      const q = document.getElementById('manualsSearch').value.trim();
-      if (!manualsData || !manualsData.chunks) { box.innerHTML = '<div class="text-base font-semibold">Primero importa el archivo de datos de manuales.</div>'; return; }
-      if (q.length < 3) { box.innerHTML = '<div class="text-base">Escribe al menos 3 letras para buscar en el texto literal del manual.</div>'; return; }
-      let terms = normManualText(q).split(/\s+/).filter(Boolean);
-      terms.slice().forEach(t => { (MANUAL_SYNONYMS[t]||[]).forEach(syn => normManualText(syn).split(/\s+/).forEach(x => { if (!terms.includes(x)) terms.push(x); })); });
-      const scored = [];
-      for (const c of manualsData.chunks) {
-        const hay = normManualText(c.doc + ' ' + c.text);
-        let score = 0, hits = 0;
-        for (const t of terms) { const n = hay.split(t).length - 1; if (n) { hits++; score += Math.min(n, 8); } }
-        if (hits) scored.push({ c, score: score + hits * 5, hits });
-      }
-      scored.sort((a,b) => b.score - a.score);
-      const top = scored.slice(0, 20);
-      if (!top.length) { box.innerHTML = `<div class="text-base font-semibold">0 resultados para «${q}» en los manuales importados.</div>`; return; }
-      const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-      box.innerHTML = `<div class="text-base font-bold">${scored.length} páginas con coincidencias · mostrando ${top.length}</div>` + top.map(({c}) => {
-        const norm = normManualText(c.text);
-        let idx = -1; for (const t of terms) { const i = norm.indexOf(t); if (i >= 0 && (idx < 0 || i < idx)) idx = i; }
-        const start = Math.max(0, idx - 350), snippet = c.text.slice(start, start + 1100);
-        return `<article class="bg-slatebg border border-slate-700 rounded-2xl p-4 space-y-2">
-          <div class="font-bold text-base">${esc(c.doc)}${c.manualPage ? ' · Pag: ' + esc(c.manualPage) : ''}${c.rev ? ' · REV ' + esc(c.rev) : ''} · PDF pág. ${c.pdfPage}</div>
-          <pre class="whitespace-pre-wrap text-[15px] leading-relaxed font-sans">${esc(snippet)}</pre>
-        </article>`;
-      }).join('');
-    }
-
-    function manualTopHits(terms, limit) {
-      const scored = [];
-      for (const c of manualsData.chunks) {
-        const hay = normManualText(c.doc + ' ' + c.text);
-        let score = 0, hits = 0;
-        for (const t of terms) { const n = hay.split(normManualText(t)).length - 1; if (n) { hits++; score += Math.min(n, 8); } }
-        if (hits === terms.length) scored.push({ c, score });
-      }
-      return scored.sort((a,b) => b.score - a.score).slice(0, limit).map(x => x.c);
-    }
-    function generatePersonalBriefing() {
-      const box = document.getElementById('briefingResults');
-      if (!manualsData || !manualsData.chunks) { box.innerHTML = '<div class="text-base font-semibold">Primero importa el archivo de datos de manuales.</div>'; return; }
-      const o = document.getElementById('briefOrigin').value.trim().toUpperCase();
-      const d = document.getElementById('briefDest').value.trim().toUpperCase();
-      const a = document.getElementById('briefAlt').value.trim().toUpperCase();
-      const topics = [
-        ['Combustible y contingencia', ['combustible','contingencia']],
-        ['Alternativo y mínimos', ['aeródromo alternativo','mínimos']],
-        ['Aeródromo adecuado de destino', ['aeródromo adecuado']],
-      ];
-      if (document.getElementById('briefEtops').checked) topics.push(['ETOPS: alternativo en ruta y tiempo de desvío', ['ETOPS','alternativo en ruta']]);
-      if (document.getElementById('briefLvo').checked) topics.push(['LVO: mínimos y RVR', ['visibilidad reducida','RVR']]);
-      if (document.getElementById('briefDeice').checked) topics.push(['Deshielo y contaminación', ['deshielo','contaminación']]);
-      const esc = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
-      box.innerHTML = `<div class="text-lg font-bold">${esc(o||'—')} → ${esc(d||'—')}${a ? ' · Alternativo ' + esc(a) : ''}</div>` + topics.map(([title, terms]) => {
-        const hits = manualTopHits(terms, 2);
-        const refs = hits.length ? hits.map(c => `<div class="text-[15px]"><b>${esc(c.doc)}${c.manualPage ? ' · Pag: ' + esc(c.manualPage) : ''}${c.rev ? ' · REV ' + esc(c.rev) : ''}</b><pre class="whitespace-pre-wrap font-sans leading-relaxed">${esc(c.text.slice(0, 700))}</pre></div>`).join('') : '<div class="text-base">Sin coincidencias en los manuales importados.</div>';
-        return `<article class="bg-slatebg border border-slate-700 rounded-2xl p-4 space-y-2"><div class="font-bold text-base">${esc(title)}</div>${refs}</article>`;
-      }).join('');
-    }
 
     // ==================== TEMA DÍA / NOCHE ====================
     function applyTheme(light) {
@@ -3214,7 +3541,7 @@
         document.getElementById('hdrDestElev').textContent = 'Sin vuelo';
         document.getElementById('hdrAcftReg').textContent = '—';
         document.getElementById('hdrDdlCount').textContent = '0';
-        ['secIdentificacion','secPesosFuel','secLlegada','secRuta','secNavlog','secChecklistPayload','secOpsEngData','secDispatchNotesAndDdl','secPersonalBriefing'].forEach(id => {
+        ['secIdentificacion','secPesosFuel','secLlegada','secRuta','secNavlog','secChecklistPayload','secOpsEngData','secDispatchNotesAndDdl'].forEach(id => {
           const el = document.getElementById(id);
           if (el) el.innerHTML = id === 'secIdentificacion' ? '<div class="text-sm font-semibold">Sin planes de vuelo. Importa uno con «Importar vuelo (Bicho)» o crea uno con +.</div>' : '';
         });
@@ -3507,11 +3834,6 @@
       `;
 
       const notes = Array.isArray(f.dispatchNotes) ? f.dispatchNotes : [];
-      const briefing = Array.isArray(f.personalBriefing) ? f.personalBriefing : [];
-      const escB = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
-      document.getElementById('secPersonalBriefing').innerHTML = briefing.length
-        ? '<ul class="space-y-2 list-disc pl-5">' + briefing.map(b => `<li>${escB(b)}</li>`).join('') + '</ul>'
-        : '<div>Sin briefing personal en este vuelo. Cuando Bicho te devuelva el CSV del plan, vendrá aquí automáticamente.</div>';
       const escapes = Array.isArray(f.escapeRoutes) ? f.escapeRoutes : [];
       const ddl = Array.isArray(f.ddlItems) ? f.ddlItems : [];
 
@@ -3863,8 +4185,9 @@
       const idx = ac.certificates.findIndex(c => c.name.toLowerCase() === name.toLowerCase());
       if (idx >= 0) {
         ac.certificates[idx].value = val;
+        ac.certificates[idx].updatedAt = Date.now();
       } else {
-        ac.certificates.push({ name, value: val });
+        ac.certificates.push({ name, value: val, updatedAt: Date.now() });
       }
 
       closeAddCertModal();
@@ -5234,7 +5557,7 @@ ${extraNote ? `Instrucción extra del usuario: ${extraNote}` : ''}`;
       updateConnectivityUI();
       window.addEventListener('online', () => {
         updateConnectivityUI();
-        pullStateFromFirebase(true);
+        if (currentAuthUser()) syncNowWithFirebase();
       });
       window.addEventListener('offline', updateConnectivityUI);
       window.addEventListener('resize', updateStickyOffsets);
@@ -5254,12 +5577,32 @@ ${extraNote ? `Instrucción extra del usuario: ${extraNote}` : ''}`;
       switchTab(savedTab);
       updateStickyOffsets();
 
-      if (navigator.onLine) {
-        await pullStateFromFirebase(true);
+      window.__rtfOnAuthReady = () => {
+        startRealtimeSyncListener();
+        syncNowWithFirebase();
+      };
+      if (currentAuthUser()) {
+        startRealtimeSyncListener();
+        await syncNowWithFirebase();
+      } else if (!navigator.onLine) {
+        setSyncBadge('📴 Sin conexión · local', 'warn');
       } else {
-        setSyncBadge('Modo sin conexión · Local', 'warn');
+        setSyncBadge('Entra para sincronizar', 'warn');
       }
     })();
   </script>
+<script>
+let manualesMode='cards';
+function escM(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function getManuales(){try{return JSON.parse(localStorage.getItem('rtf_manuales_datos')||'null')}catch(e){return null}}
+function setManualesMode(m){manualesMode=m;document.getElementById('manualesBriefing').classList.toggle('hidden',m!=='briefing');renderManuales()}
+async function importManuales(ev){const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;try{let txt=await f.text();txt=txt.replace(/^\uFEFF/,'').trim();let data;try{data=JSON.parse(txt)}catch(e){const a=txt.indexOf('{'),b=txt.lastIndexOf('}');if(a<0||b<=a)throw e;data=JSON.parse(txt.slice(a,b+1))}if(!data||(!Array.isArray(data.cards)&&!Array.isArray(data.questions)))throw new Error('sin tarjetas/preguntas');localStorage.setItem('rtf_manuales_datos',JSON.stringify(data));renderManuales();alert('Datos manuales importados en este dispositivo: '+(data.cards?.length||0)+' tarjetas y '+(data.questions?.length||0)+' preguntas')}catch(e){alert('No pude importar ese archivo. Elige el archivo de datos de manuales (.json o .txt). Detalle: '+(e&&e.message?e.message:e))}}
+function clearManuales(){if(confirm('¿Borrar datos manuales de este dispositivo?')){localStorage.removeItem('rtf_manuales_datos');renderManuales()}}
+function markCard(id,ok){let p=JSON.parse(localStorage.getItem('rtf_manuales_progreso')||'{}');p[id]=ok?'sabe':'falla';localStorage.setItem('rtf_manuales_progreso',JSON.stringify(p));renderManuales()}
+function exportManualesProgress(){const b=new Blob([localStorage.getItem('rtf_manuales_progreso')||'{}'],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='progreso-manuales.json';a.click()}
+function renderManuales(){const d=getManuales(),meta=document.getElementById('manualesMeta'),list=document.getElementById('manualesList');if(!meta)return;if(!d){meta.textContent='Sin datos importados todavía.';list.innerHTML='';return}meta.textContent=(d.title||'Manuales')+' · '+(d.revision||'')+' · '+(d.cards?.length||0)+' tarjetas · '+(d.questions?.length||0)+' preguntas';const q=(document.getElementById('manualesSearch').value||'').toLowerCase();const items=(manualesMode==='questions'?d.questions:d.cards)||[];const prog=JSON.parse(localStorage.getItem('rtf_manuales_progreso')||'{}');list.innerHTML=items.filter(x=>JSON.stringify(x).toLowerCase().includes(q)).map(x=>`<article class="bg-panel border border-slate-800 rounded-2xl p-4 space-y-2"><div class="text-xs text-sky-300">${escM(x.block||'')} · ${escM(x.ref||'')}</div><h3 class="text-white font-bold text-base">${escM(x.q||x.question||x.title)}</h3><details><summary class="text-emerald-300 font-semibold cursor-pointer">Ver respuesta</summary><p class="text-slate-100 whitespace-pre-wrap mt-2">${escM(x.a||x.answer||'')}</p></details><div class="flex gap-2"><button onclick="markCard('${escM(x.id)}',true)" class="px-3 py-1 rounded bg-emerald-700 text-white">✅ Lo sé</button><button onclick="markCard('${escM(x.id)}',false)" class="px-3 py-1 rounded bg-red-800 text-white">❌ Falla</button><span class="text-amber-300">${escM(prog[x.id]||'')}</span></div></article>`).join('')||'<p class="text-slate-300">Sin resultados.</p>'}
+function renderBriefing(){const d=getManuales();const out=document.getElementById('briefingOut');const o=document.getElementById('briefOrigin').value.toUpperCase(),de=document.getElementById('briefDest').value.toUpperCase(),al=document.getElementById('briefAlt').value.toUpperCase();let tags=['combustible','mínimos','alternativo'];if(document.getElementById('briefEtops').checked)tags.push('ETOPS');if(document.getElementById('briefLvo').checked)tags.push('LVO','visibilidad reducida');if(document.getElementById('briefDeice').checked)tags.push('deshielo','contaminación');let cards=(d?.cards||[]).filter(c=>tags.some(t=>JSON.stringify(c).toLowerCase().includes(t.toLowerCase()))).slice(0,12);out.innerHTML=`<p><b>${escM(o)} → ${escM(de)}</b> · Alternativo ${escM(al)}</p>`+cards.map(c=>`<div class="border border-slate-700 rounded-xl p-3"><b>${escM(c.q)}</b><p class="whitespace-pre-wrap">${escM(c.a)}</p><small class="text-sky-300">${escM(c.ref)}</small></div>`).join('')+(cards.length?'':'<p>Importa datos para briefing con referencias.</p>')}
+document.addEventListener('DOMContentLoaded',renderManuales);
+</script>
 </body>
 </html>
