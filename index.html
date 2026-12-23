@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.0.14 · Procedimientos</title>
+  <title>Ready to Fly v2.1.0 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.0.14 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.1.0 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.0.14</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.1.0</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -285,6 +285,7 @@
         <button id="tabBtnFlight" onclick="switchTab('flight')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-sky-600 text-white transition">
           Flights
         </button>
+        <button id="tabBtnProgramacion" onclick="switchTab('programacion')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">🗓️ Programación</button>
         <button id="tabBtnFleet" onclick="switchTab('fleet')" class="px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition">
           Fleet
         </button>
@@ -476,6 +477,20 @@
 
     </section>
 
+
+    <!-- ==================== TAB: PROGRAMACIÓN ==================== -->
+    <section id="viewProgramacion" class="hidden space-y-4">
+      <div class="bg-panel border border-slate-800 rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="text-base font-bold text-white">🗓️ Programación Wamos</h2>
+          <p class="text-xs text-slate-400">Rutas de ¿Dónde está papá? para preparar aeropuertos, flota y procedimientos. Sin mercancías peligrosas ni mínimos.</p></div>
+          <button onclick="document.getElementById('programacionImportInput').click()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 transition">Importar programación</button>
+          <input id="programacionImportInput" type="file" accept=".json,application/json" onchange="importarProgramacion(event)" class="hidden" />
+        </div>
+        <p id="programacionInfo" class="text-[11px] text-slate-400 mt-2"></p>
+      </div>
+      <div id="programacionLista" class="space-y-3"></div>
+    </section>
     <!-- ==================== TAB: FLEET ==================== -->
     <section id="viewFleet" class="hidden space-y-4">
       <div class="bg-panel border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -628,7 +643,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.0.14 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.1.0 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -2627,7 +2642,7 @@
       for (const m of (Array.isArray(incBr.manualEntries) ? incBr.manualEntries : [])) {
         if (m && (m.title || m.text)) {
           const k = m.id || `${m.title}__${m.text}`;
-          manualMap.set(k, m); // v2.0.14: el CSV sobrescribe la tarjeta con el mismo id
+          if (!manualMap.has(k)) manualMap.set(k, m);
         }
       }
 
@@ -2821,11 +2836,13 @@
       merged.arrival.altAirport = String(merged.arrival.altAirport || 'SKCL').trim().toUpperCase();
       merged.arrival.destEstFuelTonnes = tOr(merged.arrival.destEstFuelTonnes, base.arrival.destEstFuelTonnes);
       merged.arrival.altEstFuelTonnes = tOr(merged.arrival.altEstFuelTonnes, base.arrival.altEstFuelTonnes);
-      merged.arrival.destEstWeightTonnes = tOr(merged.arrival.destEstWeightTonnes, Number((merged.fuelAndWeights.lawKg / 1000).toFixed(1)));
-      merged.arrival.altEstWeightTonnes = tOr(
-        merged.arrival.altEstWeightTonnes,
-        Number(Math.max(0, merged.arrival.destEstWeightTonnes - Math.max(0, merged.arrival.destEstFuelTonnes - merged.arrival.altEstFuelTonnes)).toFixed(1))
-      );
+      const lawTonnes = Number((merged.fuelAndWeights.lawKg / 1000).toFixed(1));
+      const pesoPlausible = v => Number.isFinite(v) && v >= 50 && v <= 350;
+      const destPesoImportado = tOr(merged.arrival.destEstWeightTonnes, lawTonnes);
+      merged.arrival.destEstWeightTonnes = pesoPlausible(destPesoImportado) ? destPesoImportado : lawTonnes;
+      const altPesoCalculado = Number(Math.max(0, merged.arrival.destEstWeightTonnes - Math.max(0, merged.arrival.destEstFuelTonnes - merged.arrival.altEstFuelTonnes)).toFixed(1));
+      const altPesoImportado = tOr(merged.arrival.altEstWeightTonnes, altPesoCalculado);
+      merged.arrival.altEstWeightTonnes = pesoPlausible(altPesoImportado) ? altPesoImportado : altPesoCalculado;
 
       merged.checklistAndPayload.payloadExpectedKg = numOr(merged.checklistAndPayload.payloadExpectedKg, merged.fuelAndWeights.payloadKg);
       merged.checklistAndPayload.payloadPlannedKg = numOr(merged.checklistAndPayload.payloadPlannedKg, merged.fuelAndWeights.payloadKg);
@@ -3400,10 +3417,63 @@
       }
     }
 
+
+    // ===== Programación Wamos -> preparación =====
+    const RTF_PROG_KEY='rtf_programacion_wamos_v1';
+    const RTF_PROG_CHECK_KEY='rtf_programacion_check_v1';
+    async function importarProgramacion(event){
+      const file=event.target.files&&event.target.files[0]; if(!file) return;
+      try{ const data=JSON.parse(await file.text()); localStorage.setItem(RTF_PROG_KEY,JSON.stringify(data)); renderProgramacion(); }
+      catch(e){ document.getElementById('programacionInfo').textContent='Error importando programación: '+e.message; }
+      event.target.value='';
+    }
+    function progSectors(){
+      let data=null; try{data=JSON.parse(localStorage.getItem(RTF_PROG_KEY)||'null');}catch(_){}
+      if(!data) return {sectors:[],info:'Aún no hay programación importada. En ¿Dónde está papá? pulsa Nómina → Enviar a Ready to Fly y importa aquí el archivo.'};
+      let sectors=[];
+      Object.entries(data.meses||{}).forEach(([mk,v])=>{(v.sectors||[]).forEach(s=>sectors.push({...s,mes:mk,blockHours:v.blockHours}));});
+      sectors.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+      return {sectors,info:`Importada ${data.exportado?new Date(data.exportado).toLocaleString('es-ES'):''} · ${sectors.length} sectores`};
+    }
+    function progCheck(id,key){
+      let all={}; try{all=JSON.parse(localStorage.getItem(RTF_PROG_CHECK_KEY)||'{}');}catch(_){}
+      all[id]=all[id]||{}; all[id][key]=!all[id][key];
+      try{localStorage.setItem(RTF_PROG_CHECK_KEY,JSON.stringify(all));}catch(_){}
+      renderProgramacion();
+    }
+    function renderProgramacion(){
+      const {sectors,info}=progSectors();
+      const infoEl=document.getElementById('programacionInfo'); if(infoEl) infoEl.textContent=info;
+      const list=document.getElementById('programacionLista'); if(!list) return;
+      let checks={}; try{checks=JSON.parse(localStorage.getItem(RTF_PROG_CHECK_KEY)||'{}');}catch(_){}
+      const hoy=new Date().toISOString().slice(0,10);
+      const futuros=sectors.filter(s=>s.fecha>=hoy);
+      const mostrar=(futuros.length?futuros:sectors).slice(0,40);
+      if(!mostrar.length){list.innerHTML='<div class="bg-panel border border-slate-800 rounded-2xl p-4 text-sm text-slate-300">Sin sectores. Importa la programación desde ¿Dónde está papá?</div>';return;}
+      list.innerHTML=mostrar.map((s,i)=>{
+        const id=s.fecha+'_'+(s.vuelo||i)+'_'+s.origen+s.destino;
+        const c=checks[id]||{};
+        const chk=(k,label)=>`<button onclick="progCheck('${id}','${k}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border ${c[k]?'bg-emerald-600/25 text-emerald-300 border-emerald-500/50':'bg-panel2 text-slate-300 border-slate-700'}">${c[k]?'✓':'○'} ${label}</button>`;
+        return `<div class="bg-panel border border-slate-800 rounded-2xl p-4">
+          <div class="flex flex-wrap justify-between gap-2">
+            <div><div class="text-sm font-bold text-white">${s.fecha} · ${s.vuelo||'Vuelo'} · ${s.origen||'?'} → ${s.destino||'?'}</div>
+            <div class="text-xs text-slate-400">Firma ${s.firma||'—'} · Sale ${s.salida||'—'} · Llega ${s.llegada||'—'}${s.matricula?' · '+s.matricula:''}</div></div>
+            <div class="flex gap-1.5">
+              <button onclick="switchTab('airports')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-600/20 text-sky-300 border border-sky-500/40">Airports</button>
+              <button onclick="switchTab('fleet')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-600/20 text-amber-300 border border-amber-500/40">Fleet</button>
+              <button onclick="switchTab('comunicaciones')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-purple-600/20 text-purple-300 border border-purple-500/40">Procedimientos</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-3">${chk('ofp','OFP importado')}${chk('apt','Briefings aeropuertos')}${chk('fleet','Flota revisada')}${chk('proc','Procedimientos repasados')}</div>
+        </div>`;
+      }).join('');
+    }
     function switchTab(tab) {
       window.scrollTo({ top: 0, behavior: 'instant' });
       try { localStorage.setItem('rtf_active_tab_v1', tab); } catch {}
       document.getElementById('viewFlight').classList.toggle('hidden', tab !== 'flight');
+      document.getElementById('viewProgramacion').classList.toggle('hidden', tab !== 'programacion');
+      if(tab==='programacion') renderProgramacion();
       document.getElementById('viewFleet').classList.toggle('hidden', tab !== 'fleet');
       document.getElementById('viewAirports').classList.toggle('hidden', tab !== 'airports');
       document.getElementById('viewComunicaciones').classList.toggle('hidden', tab !== 'comunicaciones');
@@ -3415,6 +3485,7 @@
       const inactiveCls = 'px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition';
 
       document.getElementById('tabBtnFlight').className = tab === 'flight' ? activeCls : inactiveCls;
+      document.getElementById('tabBtnProgramacion').className = tab === 'programacion' ? activeCls : inactiveCls;
       document.getElementById('tabBtnFleet').className = tab === 'fleet' ? activeCls : inactiveCls;
       document.getElementById('tabBtnAirports').className = tab === 'airports' ? activeCls : inactiveCls;
       document.getElementById('tabBtnComunicaciones').className = tab === 'comunicaciones' ? activeCls : inactiveCls;
@@ -3560,12 +3631,10 @@
 
     // Importar comunicaciones (Bicho): CSV primera fila tipo;comunicaciones, filas campo;valor
     function bichoEsc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-    // Puntos clave de procedimiento en negrita grande para encontrarlos de un vistazo (Fran 23-12-2026)
-    function bichoPuntos(x){let t=bichoEsc(x); t=t.replace(/\*\*([^*]+)\*\*/g,'<strong class="text-white font-extrabold">$1</strong>'); return t.replace(/\b(VESAR|TOMBI|NIKAS|DOREN|ALSUS|BALMA|LCCC|LCLK|ERCAN)\b/g,'<strong class="text-amber-300 font-extrabold text-[1.15em]">$1</strong>');}
     const PROC_DEFAULT=[{"id": "nicosia-fir", "bloques": [{"titulo": "General", "lineas": ["Autoridad ATC en Nicosia FIR (LCCC): solo Nicosia ACC.", "Riesgo de instrucciones ATC contradictorias en el norte de Nicosia FIR y actividad militar no coordinada.", "Consultar AIP y NOTAM activos junto a IATA Operational Notice 004/21."]}, {"titulo": "Norte · Northbound (AUH → FCO)", "lineas": ["Información anticipada a Ankara solo por relay: al menos 10 min antes de entrar en Ankara FIR, pasar datos a Ercan 126.70 para relay a Ankara.", "Cambios de FL posteriores por instrucción de Nicosia: comunicarlos enseguida a Ercan para relay a Ankara.", "Nicosia manda hasta el punto de entrada en Ankara (VESAR).", "Ankara Control Isparta: 124.075 · 127.85"]}, {"titulo": "Sur · Southbound (FCO → AUH)", "lineas": ["En Ankara FIR cumplir Ankara ACC, directo o vía estación designada (Ercan 126.70), hasta VESAR o TOMBI.", "Contactar Nicosia al menos 10 min antes del límite: indicativo, FL y ETO. Esencial para que Nicosia asuma control y separación.", "VESAR/DOREN 126.305 sobre FL345, 123.550 bajo FL345. TOMBI 125.505 sobre FL345, 128.080 bajo FL345.", "Tras contactar Nicosia y pasar FL, evitar pedir cambios de FL a Ankara; si es absolutamente necesario, avisar a Nicosia al instante.", "En VESAR/TOMBI control exclusivo de Nicosia y cambio automático, sin instrucción de transferencia. Dentro de Nicosia ignorar invitaciones a Ercan; si insiste, comprobar con Nicosia."]}, {"titulo": "Este · Eastbound (hacia Damasco)", "lineas": ["Contactar Damasco ACC 10 min antes de ETA en NIKAS.", "Si no es posible, reporte de posición a Latakia Radio en VESAR, ALSUS o BALMA para relay a Damasco.", "Establecer comunicación bilateral con Damasco lo antes posible y antes de pasar Banias NDB.", "Nicosia escucha principal hasta NIKAS, donde esperar transferencia a Damasco.", "Tras formalidades con Nicosia, llamada de cortesía a Ercan con datos para Damasco: nunca aceptar instrucciones ATC de Ercan."]}, {"titulo": "Oeste · Westbound (desde Damasco, AUH → FCO)", "lineas": ["Contactar Nicosia en el límite FIR (NIKAS), salvo que Damasco pida llamar antes.", "Si se continúa a Ankara FIR, seguir Northbound: datos a Ercan 126.70 al menos 10 min antes de entrar, para relay a Ankara.", "Nicosia manda hasta el límite FIR (VESAR). Llamadas extra a Ercan solo si se piden y lo permiten otros compromisos."]}, {"titulo": "CPDLC Nicosia e INMARSAT", "lineas": ["CPDLC obligatorio sobre FL285 si equipado: logon LCCC. La voz manda siempre, sin readback por voz de CPDLC, ante la duda aclarar por voz y evitar texto libre.", "INMARSAT Ankara ACC: 427101 · Nicosia ATC: 420901"]}], "titulo": "Nicosia FIR", "alerta": "Sin contacto Ankara–Nicosia ACC. En Nicosia FIR solo instrucciones de Nicosia ACC, incluido SSR. Ercan no reconocido por OACI.", "nota": "IATA Operational Notice 004/21. Se recuerda en el briefing personal de cada vuelo que cruce por aquí."}];
     function procList(){try{const d=JSON.parse(localStorage.getItem('rtf_procedimientos_v1')||'null'); if(Array.isArray(d)) return d;}catch(e){} return JSON.parse(JSON.stringify(PROC_DEFAULT));}
     function procSave(list){try{localStorage.setItem('rtf_procedimientos_v1',JSON.stringify(list));}catch(e){}}
-    let procSelectedId=null; let procEditIdx=null; let procDraft=null;
+    let procSelectedId=null;
     function procSelect(i){const l=procList(); const id=l[i]?.id||String(i); procSelectedId=(procSelectedId===id?'__ninguno__':id); try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){} renderComunicaciones();}
     function renderComunicaciones(){
       const el=document.getElementById('comunicacionesContainer'); if(!el) return;
@@ -3573,56 +3642,21 @@
       if(!procSelectedId){try{procSelectedId=localStorage.getItem('rtf_procedimiento_sel');}catch(e){}}
       let sel=list.findIndex((x,i)=>x.id===procSelectedId||String(i)===procSelectedId);
       const data=sel>=0?list[sel]:null;
-      procDetect(); const botones=list.map((x,i)=>{const nivel=procNivel[x.id]||0; const estilo=nivel===2?'box-shadow:0 0 0 2px #ef4444,0 0 16px #ef4444':(nivel===1?'box-shadow:0 0 0 2px #f59e0b,0 0 14px #f59e0b':''); const clase=nivel===2?'bg-red-700 text-white border-red-400':(nivel===1?'bg-amber-600 text-white border-amber-300':(i===sel?'bg-sky-600 text-white border-sky-400':'bg-panel2 text-slate-200 border-slate-700')); const etiqueta=nivel===2?'🔴 APLICA':(nivel===1?'🟡 POSIBLE':''); return `<button type="button" onclick="procSelect(${i})" style="${estilo}" class="px-4 py-2.5 rounded-xl text-base font-bold border ${clase}">${bichoEsc(x.titulo)}${etiqueta?' · '+etiqueta:''}</button>`;}).join('');
-
-      if(procDraft){
-        const d=procDraft;
-        const campo='w-full bg-slate-900 text-white text-lg rounded-xl border border-slate-600 px-3 py-2';
-        el.innerHTML=`<div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-white">✏️ Modificar procedimiento</h2><div class="flex gap-2"><button type="button" onclick="procSaveEdit()" class="px-4 py-2.5 rounded-xl text-base font-bold bg-emerald-600 text-white">Guardar</button><button type="button" onclick="procCancelEdit()" class="px-4 py-2.5 rounded-xl text-base font-bold bg-slate-700 text-white">Cancelar</button></div></div>
-        <div class="bg-panel border-2 border-sky-500/60 rounded-2xl p-5 space-y-4">
-          <label class="block"><span class="text-sm font-bold text-sky-300">Nombre</span><input id="procEdTitulo" class="${campo} text-2xl font-extrabold" value="${bichoEsc(d.titulo||'')}"></label>
-          <label class="block"><span class="text-sm font-bold text-amber-300">Alerta / resumen</span><textarea id="procEdAlerta" rows="2" class="${campo}">${bichoEsc(d.alerta||'')}</textarea></label>
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${(d.bloques||[]).map((b,bi)=>`<div class="bg-panel2 border border-slate-600 rounded-2xl p-4 space-y-2">
-            <div class="flex gap-2 items-center"><input data-proc-bloque="${bi}" class="${campo} text-xl font-bold text-sky-300" value="${bichoEsc(b.titulo||'')}"><button type="button" title="Eliminar recuadro" onclick="procDelBloque(${bi})" class="px-3 py-2 rounded-xl bg-rose-700 text-white font-bold">✕</button></div>
-            ${(Array.isArray(b.lineas)?b.lineas:[b.lineas]).map((l,li)=>`<div class="flex gap-2 items-start"><textarea data-proc-linea="${bi}-${li}" rows="2" class="${campo}">${bichoEsc(l||'')}</textarea><button type="button" title="Eliminar línea" onclick="procDelLinea(${bi},${li})" class="px-3 py-2 rounded-xl bg-slate-700 text-white font-bold">✕</button></div>`).join('')}
-            <button type="button" onclick="procAddLinea(${bi})" class="px-3 py-2 rounded-xl text-sm font-bold bg-sky-700 text-white">+ Línea</button>
-          </div>`).join('')}</div>
-          <button type="button" onclick="procAddBloque()" class="px-4 py-2.5 rounded-xl text-base font-bold bg-sky-700 text-white">+ Recuadro</button>
-          <label class="block"><span class="text-sm font-bold text-slate-300">Nota</span><textarea id="procEdNota" rows="2" class="${campo}">${bichoEsc(d.nota||'')}</textarea></label>
-        </div>`;
-        return;
-      }
+      procDetect(); const botones=list.map((x,i)=>{const ap=procAplicaIds.includes(x.id); return `<button type="button" onclick="procSelect(${i})" style="${ap?'box-shadow:0 0 0 2px #f59e0b,0 0 14px #f59e0b':''}" class="px-4 py-2.5 rounded-xl text-base font-bold border ${ap?'bg-amber-700 text-white border-amber-400':(i===sel?'bg-sky-600 text-white border-sky-400':'bg-panel2 text-slate-200 border-slate-700')}">${ap?'⚠️ ':''}${bichoEsc(x.titulo)}${ap?' · APLICA':''}</button>`;}).join('');
       el.innerHTML=`<div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-white">📋 Procedimientos</h2><button type="button" onclick="procAdd()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white">+ Añadir procedimiento</button></div><div class="flex flex-wrap gap-2">${botones}</div>`+
-      (data?`<div class="bg-panel border-2 border-amber-500/60 rounded-2xl p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="text-2xl font-extrabold text-white">${bichoEsc(data.titulo)}</h3><div class="flex gap-2"><button type="button" onclick="procEdit(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-sky-600 text-white">Modificar</button><button type="button" onclick="procDelete(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-rose-600 text-white">Eliminar</button></div></div><p class="text-lg font-semibold text-amber-300">${bichoPuntos(data.alerta||'')}</p><div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${(data.bloques||[]).map(b=>`<div class="bg-panel2 border border-slate-700 rounded-2xl p-4 space-y-2"><h4 class="text-xl font-bold text-sky-300">${bichoEsc(b.titulo)}</h4>${(Array.isArray(b.lineas)?b.lineas:[b.lineas]).filter(Boolean).map(l=>`<p class="text-lg text-white" >${bichoPuntos(l)}</p>`).join('')}</div>`).join('')}</div><p class="text-sm text-slate-300">${bichoPuntos(data.nota||'')}</p></div>`:(list.length?'<p class="text-lg text-white">Pulsa un procedimiento para desplegarlo.</p>':'<p class="text-lg text-white">Sin procedimientos. Pulsa + Añadir procedimiento.</p>'));
+      (data?`<div class="bg-panel border-2 border-amber-500/60 rounded-2xl p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="text-2xl font-extrabold text-white">${bichoEsc(data.titulo)}</h3><div class="flex gap-2"><button type="button" onclick="procEdit(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-sky-600 text-white">Modificar</button><button type="button" onclick="procDelete(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-rose-600 text-white">Eliminar</button></div></div><p class="text-lg font-semibold text-amber-300">${bichoEsc(data.alerta||'')}</p><div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${(data.bloques||[]).map(b=>`<div class="bg-panel2 border border-slate-700 rounded-2xl p-4 space-y-2"><h4 class="text-xl font-bold text-sky-300">${bichoEsc(b.titulo)}</h4>${(Array.isArray(b.lineas)?b.lineas:[b.lineas]).filter(Boolean).map(l=>`<p class="text-lg text-white">${bichoEsc(l)}</p>`).join('')}</div>`).join('')}</div><p class="text-sm text-slate-300">${bichoEsc(data.nota||'')}</p></div>`:(list.length?'<p class="text-lg text-white">Pulsa un procedimiento para desplegarlo.</p>':'<p class="text-lg text-white">Sin procedimientos. Pulsa + Añadir procedimiento.</p>'));
     }
-    // Editor en sitio por recuadros, mismo formato que se ve (Fran 23-12-2026):
-    // nada de prompts con todo el texto en una línea.
-    function procReadDraft(){
-      if(!procDraft) return;
-      const t=document.getElementById('procEdTitulo'); if(t) procDraft.titulo=t.value;
-      const a=document.getElementById('procEdAlerta'); if(a) procDraft.alerta=a.value;
-      const n=document.getElementById('procEdNota'); if(n) procDraft.nota=n.value;
-      document.querySelectorAll('[data-proc-bloque]').forEach(inp=>{const b=procDraft.bloques[+inp.dataset.procBloque]; if(b) b.titulo=inp.value;});
-      document.querySelectorAll('[data-proc-linea]').forEach(inp=>{const [bi,li]=inp.dataset.procLinea.split('-').map(Number); const b=procDraft.bloques[bi]; if(b){if(!Array.isArray(b.lineas)) b.lineas=[b.lineas]; b.lineas[li]=inp.value;}});
+    function procAsk(data){
+      const titulo=prompt('Nombre del procedimiento',data?.titulo||''); if(titulo===null||!titulo.trim()) return null;
+      const alerta=prompt('Alerta / resumen',data?.alerta||''); if(alerta===null) return null;
+      const texto=prompt('Contenido (una línea por punto; títulos de bloque con ##)',(data?.bloques||[]).flatMap(b=>['## '+b.titulo,...(Array.isArray(b.lineas)?b.lineas:[b.lineas])]).join('\n'));
+      if(texto===null) return null;
+      const bloques=[]; let actual=null;
+      texto.split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{if(l.startsWith('##')){actual={titulo:l.replace(/^##\s*/,''),lineas:[]};bloques.push(actual);}else{if(!actual){actual={titulo:'Procedimiento',lineas:[]};bloques.push(actual);}actual.lineas.push(l);}});
+      return {id:data?.id||('proc-'+Date.now()),titulo:titulo.trim(),alerta,bloques:bloques.length?bloques:[{titulo:'Procedimiento',lineas:[]}],nota:data?.nota||''};
     }
-    function procAdd(){procEditIdx=-1; procDraft={id:'proc-'+Date.now(),titulo:'',alerta:'',bloques:[{titulo:'General',lineas:['']}],nota:''}; renderComunicaciones();}
-    function procEdit(i){const l=procList(); procEditIdx=i; procDraft=JSON.parse(JSON.stringify(l[i])); renderComunicaciones();}
-    function procCancelEdit(){if(!confirm('¿Cancelar sin guardar los cambios?')) return; procDraft=null; procEditIdx=null; renderComunicaciones();}
-    function procAddBloque(){procReadDraft(); procDraft.bloques.push({titulo:'Nuevo recuadro',lineas:['']}); renderComunicaciones();}
-    function procDelBloque(bi){procReadDraft(); if(!confirm('¿Eliminar este recuadro entero?')) return; procDraft.bloques.splice(bi,1); renderComunicaciones();}
-    function procAddLinea(bi){procReadDraft(); const b=procDraft.bloques[bi]; if(!Array.isArray(b.lineas)) b.lineas=[b.lineas]; b.lineas.push(''); renderComunicaciones();}
-    function procDelLinea(bi,li){procReadDraft(); const b=procDraft.bloques[bi]; if(Array.isArray(b.lineas)) b.lineas.splice(li,1); renderComunicaciones();}
-    function procSaveEdit(){
-      procReadDraft();
-      const d=procDraft; d.titulo=(d.titulo||'').trim();
-      if(!d.titulo){alert('Ponle un nombre al procedimiento.'); return;}
-      d.bloques=(d.bloques||[]).map(b=>({titulo:(b.titulo||'').trim()||'Procedimiento',lineas:(Array.isArray(b.lineas)?b.lineas:[b.lineas]).map(x=>String(x||'').trim()).filter(Boolean)})).filter(b=>b.lineas.length);
-      if(!confirm(`¿Guardar «${d.titulo}»?`)) return;
-      const l=procList();
-      if(procEditIdx>=0) l[procEditIdx]=d; else l.push(d);
-      procSave(l); procSelectedId=d.id; try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){}
-      procDraft=null; procEditIdx=null; renderComunicaciones();
-    }
+    function procAdd(){const d=procAsk(null); if(!d) return; if(!confirm(`¿Añadir el procedimiento «${d.titulo}»?`)) return; const l=procList(); l.push(d); procSave(l); procSelectedId=d.id; try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){} renderComunicaciones();}
+    function procEdit(i){const l=procList(); const d=procAsk(l[i]); if(!d) return; if(!confirm(`¿Guardar los cambios en «${d.titulo}»?`)) return; l[i]=d; procSave(l); renderComunicaciones();}
     function procDelete(i){const l=procList(); if(!confirm(`¿Eliminar el procedimiento «${l[i]?.titulo}»? Esta acción no se puede deshacer.`)) return; l.splice(i,1); procSave(l); renderComunicaciones();}
     async function bichoImportComunicaciones(text){
       const {flight:data,count}=bichoParseCsv(text.replace(/^\s*tipo\s*;\s*(comunicaciones|procedimiento)\s*$/im,''));
@@ -3747,35 +3781,24 @@
 
     // ==================== RENDER FLIGHT DISPLAY ====================
 
-    let procAplicaIds=[]; let procNivel={};
+    let procAplicaIds=[];
     function procDetect(){
       try{
         const fl=flightsData[activeFlightKey]||{};
-        // Tres niveles (Fran 23-12-2026): ROJO aplica seguro, AMARILLO puede aplicar
-        // sin estar seguro, sin color seguro que no aplica.
-        // Rojo: punto/FIR clave en la ruta planificada (waypoints/origen/destino).
-        // Amarillo: solo indicios indirectos (par LIRF-OMAA, ENRALT/escape LCLK,
-        // menciones en notas/briefing) sin punto clave en ruta.
-        const ruta=[fl.route&&fl.route.waypoints,fl.route&&fl.route.departure,fl.route&&fl.route.arrival,fl.id&&fl.id.origin,fl.id&&fl.id.destination].filter(Boolean).join(' ').toUpperCase();
-        const resto=JSON.stringify(fl).toUpperCase();
-        const claves={'nicosia-fir':['VESAR','TOMBI','NIKAS','DOREN','ALSUS','BALMA','LCCC'],'nat-hla':['NAT','SHANWICK','GANDER','SANTA MARIA','REYKJAVIK','OCEANIC','EGGX','CZQX','LPPO','BIRD']};
-        const indicios={'nicosia-fir':['LCLK','NICOSIA','ANKARA','ERCAN'],'nat-hla':['ATLANTICO','ATLÁNTICO']};
-        const tiene=(txt,ks)=>ks.some(k=>k&&new RegExp('\\b'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(txt));
-        procNivel={};
-        procList().forEach(pr=>{
+        const txt=JSON.stringify(fl).toUpperCase();
+        const claves={'nicosia-fir':['VESAR','TOMBI','NIKAS','DOREN','ALSUS','BALMA','LCCC','NICOSIA','ANKARA'],'nat-hla':['NAT','SHANWICK','GANDER','SANTA MARIA','REYKJAVIK','OCEANIC','EGGX','CZQX','LPPO','BIRD']};
+        procAplicaIds=procList().filter(pr=>{
           const ks=claves[pr.id]||[String(pr.titulo||'').toUpperCase()];
-          if(tiene(ruta,ks)){procNivel[pr.id]=2;return;}
-          const parRomaAbuDabi=pr.id==='nicosia-fir'&&((/\bOMAA\b/.test(ruta)&&/\bLIRF\b/.test(ruta))||(/\bAUH\b/.test(ruta)&&/\bFCO\b/.test(ruta)));
-          if(parRomaAbuDabi||tiene(resto,indicios[pr.id]||[])) procNivel[pr.id]=1;
-        });
-        procAplicaIds=Object.keys(procNivel).filter(id=>procNivel[id]===2);
+          const ruta=(/\bOMAA\b/.test(txt)&&/\bLIRF\b/.test(txt))||(/\bAUH\b/.test(txt)&&/\bFCO\b/.test(txt));
+          return ks.some(k=>k&&new RegExp('\\b'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b').test(txt))||(pr.id==='nicosia-fir'&&ruta);
+        }).map(pr=>pr.id);
         const btn=document.getElementById('tabBtnComunicaciones');
         if(btn){
-          const nivel=Math.max(0,...Object.values(procNivel));
-          btn.textContent=nivel===2?'🔴 Procedimientos':(nivel===1?'🟡 Procedimientos':'📋 Procedimientos');
-          btn.style.boxShadow=nivel===2?'0 0 0 2px #ef4444,0 0 16px #ef4444':(nivel===1?'0 0 0 2px #f59e0b,0 0 14px #f59e0b':'');
-          btn.style.background=nivel===2?'#991b1b':(nivel===1?'#92400e':'');
-          btn.style.color=nivel?'#fff':'';
+          const aplica=procAplicaIds.length>0;
+          btn.textContent=aplica?'⚠️ Procedimientos':'📋 Procedimientos';
+          btn.style.boxShadow=aplica?'0 0 0 2px #f59e0b,0 0 14px #f59e0b':'';
+          btn.style.background=aplica?'#92400e':'';
+          btn.style.color=aplica?'#fff':'';
         }
       }catch(e){}
     }
@@ -3981,7 +4004,7 @@
         </div>
         <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
           <div class="text-xs text-slate-400 mb-1">Waypoints</div>
-          <div class="font-mono text-sm text-sky-200 break-words leading-relaxed">${bichoPuntos(r.waypoints || '—')}</div>
+          <div class="font-mono text-xs text-sky-200 break-words">${r.waypoints || '—'}</div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div class="bg-slatebg border border-slate-800 rounded-xl p-3">
@@ -4803,7 +4826,7 @@
                       ${e.section ? `<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${e.section}</span>` : ''}
                       <span class="font-bold text-white text-base">${String(e.title||'').replace(/\*\*([^*]+)\*\*/g,'<strong class="text-white">$1</strong>')}</span>
                     </div>
-                    <div class="text-slate-200 mt-1.5 break-words w-full">${(Array.isArray(e.text)?e.text:String(e.text||'').split(/\s*\|\s*|\\n/)).filter(Boolean).map(fila=>'<p class="py-1 border-b border-slate-800/60 last:border-0">'+fila.replace(/\*\*([^*]+)\*\*/g,'<strong class="text-white">$1</strong>')+'</p>').join('')}</div>
+                    <p class="text-slate-200 mt-1.5 whitespace-pre-wrap break-words w-full">${String(e.text||'').replace(/\*\*([^*]+)\*\*/g,'<strong class="text-white">$1</strong>')}</p>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-start">
                     ${e.dateLabel ? `<span class="text-[11px] text-slate-400 mr-1">${e.dateLabel}</span>` : ''}
