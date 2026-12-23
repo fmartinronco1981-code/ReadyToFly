@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.0.8 · Procedimientos</title>
+  <title>Ready to Fly v2.0.9 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.0.8 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.0.9 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.0.8</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.0.9</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -628,7 +628,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.0.8 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.0.9 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -2821,11 +2821,13 @@
       merged.arrival.altAirport = String(merged.arrival.altAirport || 'SKCL').trim().toUpperCase();
       merged.arrival.destEstFuelTonnes = tOr(merged.arrival.destEstFuelTonnes, base.arrival.destEstFuelTonnes);
       merged.arrival.altEstFuelTonnes = tOr(merged.arrival.altEstFuelTonnes, base.arrival.altEstFuelTonnes);
-      merged.arrival.destEstWeightTonnes = tOr(merged.arrival.destEstWeightTonnes, Number((merged.fuelAndWeights.lawKg / 1000).toFixed(1)));
-      merged.arrival.altEstWeightTonnes = tOr(
-        merged.arrival.altEstWeightTonnes,
-        Number(Math.max(0, merged.arrival.destEstWeightTonnes - Math.max(0, merged.arrival.destEstFuelTonnes - merged.arrival.altEstFuelTonnes)).toFixed(1))
-      );
+      const lawTonnes = Number((merged.fuelAndWeights.lawKg / 1000).toFixed(1));
+      const pesoPlausible = v => Number.isFinite(v) && v >= 50 && v <= 350;
+      const destPesoImportado = tOr(merged.arrival.destEstWeightTonnes, lawTonnes);
+      merged.arrival.destEstWeightTonnes = pesoPlausible(destPesoImportado) ? destPesoImportado : lawTonnes;
+      const altPesoCalculado = Number(Math.max(0, merged.arrival.destEstWeightTonnes - Math.max(0, merged.arrival.destEstFuelTonnes - merged.arrival.altEstFuelTonnes)).toFixed(1));
+      const altPesoImportado = tOr(merged.arrival.altEstWeightTonnes, altPesoCalculado);
+      merged.arrival.altEstWeightTonnes = pesoPlausible(altPesoImportado) ? altPesoImportado : altPesoCalculado;
 
       merged.checklistAndPayload.payloadExpectedKg = numOr(merged.checklistAndPayload.payloadExpectedKg, merged.fuelAndWeights.payloadKg);
       merged.checklistAndPayload.payloadPlannedKg = numOr(merged.checklistAndPayload.payloadPlannedKg, merged.fuelAndWeights.payloadKg);
