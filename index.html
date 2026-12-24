@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.2.1 · Procedimientos</title>
+  <title>Ready to Fly v2.2.2 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.1 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.2 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.1</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.2</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -644,7 +644,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.1 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.2 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -3457,7 +3457,8 @@
             if(hacia) destino=hacia[1].trim();
             if(llegaA) destino=llegaA[1].trim();
             if(desde) origen=desde[1].trim();
-            if(!origen||origen===it.placeId) origen=(it.startPlaceId&&it.startPlaceId!==it.placeId)?it.startPlaceId:(prevPlace||it.startPlaceId||'');
+            const normCmp=x=>String(x||'').toUpperCase().replace(/_/g,' ').trim();
+            if(!origen||normCmp(origen)===normCmp(it.placeId)) origen=(prevPlace&&prevPlace!==it.placeId)?prevPlace:((it.startPlaceId&&it.startPlaceId!==it.placeId)?it.startPlaceId:(prevPlace||it.startPlaceId||''));
             if(!destino) destino=it.placeId||'';
             const norm=x=>String(x).replace(/_/g,' ').replace(/\bABU DABI\b/i,'Abu Dabi').replace(/\bROMA\b/i,'Roma').replace(/\bMADRID\b/i,'Madrid');
             sectors.push({fecha,mes:mk,vuelo:fm?fm[1]:'Vuelo',origen:norm(origen),destino:norm(destino),salida:horaSale,llegada:horaLlega,firma:horaFirma,matricula:'',raw:txt}); prevPlace=it.placeId||prevPlace;
