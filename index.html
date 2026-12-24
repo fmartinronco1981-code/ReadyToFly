@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.1.3 · Procedimientos</title>
+  <title>Ready to Fly v2.1.6 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.1.3 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.1.6 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.1.3</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.1.6</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -644,7 +644,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.1.3 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.1.6 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -3440,7 +3440,24 @@
             const txt=[it.headline,it.tag,it.notes].filter(Boolean).join(' · ');
             const fm=txt.match(/\b([A-Z]{2,3}\d{2,4})\b/);
             const route=(it.tag||'').split(/->|→/).map(x=>x.trim()).filter(Boolean);
-            sectors.push({fecha,mes:mk,vuelo:fm?fm[1]:'',origen:route[0]||it.startPlaceId||'',destino:route[1]||it.placeId||'',salida:'',llegada:'',firma:'',matricula:'',raw:txt});
+            const esSector = it.status==='transit' || route.length>1 || !!fm;
+            if(!esSector) return;
+            const horaSale=(txt.match(/Sale\s+(\d{1,2}:\d{2})/i)||[])[1]||'';
+            const horaLlega=(txt.match(/Llega\s+(\d{1,2}:\d{2})/i)||[])[1]||'';
+            const horaFirma=(txt.match(/Firma\s+(\d{1,2}:\d{2})/i)||[])[1]||'';
+            let origen=route[0]||'', destino=route[1]||'';
+            const saleDe=txt.match(/sale de ([A-Za-zÁÉÍÓÚáéíóúñ ]+?) a las/i);
+            const hacia=txt.match(/hacia ([A-Za-zÁÉÍÓÚáéíóúñ ]+?)(?: a las|\.|$)/i);
+            const llegaA=txt.match(/llega a ([A-Za-zÁÉÍÓÚáéíóúñ ]+?) a las/i);
+            const desde=txt.match(/llegada desde ([A-Za-zÁÉÍÓÚáéíóúñ ]+?) a las/i);
+            if(saleDe) origen=saleDe[1].trim();
+            if(hacia) destino=hacia[1].trim();
+            if(llegaA && !destino) destino=llegaA[1].trim();
+            if(desde && !origen) origen=desde[1].trim();
+            if(!origen) origen=it.startPlaceId||'';
+            if(!destino) destino=it.placeId||'';
+            const norm=x=>String(x).replace(/_/g,' ').replace(/\bABU DABI\b/i,'Abu Dabi').replace(/\bROMA\b/i,'Roma').replace(/\bMADRID\b/i,'Madrid');
+            sectors.push({fecha,mes:mk,vuelo:fm?fm[1]:'',origen:norm(origen),destino:norm(destino),salida:horaSale,llegada:horaLlega,firma:horaFirma,matricula:'',raw:txt});
           });
         });
       }
@@ -3465,7 +3482,7 @@
         const deHoy=sectors.filter(s=>s.fecha===hoy);
         const proximo=futuros[0];
         if(deHoy.length){
-          hoyEl.innerHTML=deHoy.map(s=>`<div class="bg-emerald-600/15 border border-emerald-500/40 rounded-2xl p-4"><div class="text-sm font-bold text-emerald-300">✈️ Hoy toca: ${s.vuelo||'Vuelo'} · ${s.origen||'?'} → ${s.destino||'?'}</div><div class="text-xs text-slate-300 mt-1">Firma ${s.firma||'—'} · Sale ${s.salida||'—'} · Llega ${s.llegada||'—'}${s.matricula?' · '+s.matricula:''}</div><div class="text-[11px] text-slate-400 mt-1">OFP: pendiente hasta que te llegue, normalmente 1 h antes de recogida. Antes prepara aeropuertos, flota y procedimientos.</div></div>`).join('');
+          hoyEl.innerHTML=deHoy.map(s=>`<div class="bg-emerald-600/15 border border-emerald-500/40 rounded-2xl p-4"><div class="text-sm font-bold text-emerald-300">✈️ Hoy toca: ${s.vuelo||'Vuelo'} · ${s.origen||'?'} → ${s.destino||'?'}</div><div class="text-xs text-slate-300 mt-1">Firma ${s.firma||'—'} · Sale ${s.salida||'—'} · Llega ${s.llegada||'—'}${s.matricula?' · '+s.matricula:''}${s.blockHours?' · Block '+Number(s.blockHours).toFixed(2)+' h':''}</div><div class="text-[11px] text-slate-400 mt-1">OFP: pendiente hasta que te llegue, normalmente 1 h antes de recogida. Antes prepara aeropuertos, flota y procedimientos.</div></div>`).join('');
         } else if(proximo){
           hoyEl.innerHTML=`<div class="bg-sky-600/15 border border-sky-500/40 rounded-2xl p-4"><div class="text-sm font-bold text-sky-300">Próximo vuelo: ${proximo.fecha} · ${proximo.vuelo||'Vuelo'} · ${proximo.origen||'?'} → ${proximo.destino||'?'}</div><div class="text-xs text-slate-300 mt-1">Firma ${proximo.firma||'—'} · Sale ${proximo.salida||'—'} · Llega ${proximo.llegada||'—'}${proximo.matricula?' · '+proximo.matricula:''}</div></div>`;
         } else hoyEl.innerHTML='';
@@ -3479,7 +3496,7 @@
         return `<div class="bg-panel border border-slate-800 rounded-2xl p-4">
           <div class="flex flex-wrap justify-between gap-2">
             <div><div class="text-sm font-bold text-white">${s.fecha} · ${s.vuelo||'Vuelo'} · ${s.origen||'?'} → ${s.destino||'?'}</div>
-            <div class="text-xs text-slate-400">Firma ${s.firma||'—'} · Sale ${s.salida||'—'} · Llega ${s.llegada||'—'}${s.matricula?' · '+s.matricula:''}</div></div>
+            <div class="text-xs text-slate-400">Firma ${s.firma||'—'} · Sale ${s.salida||'—'} · Llega ${s.llegada||'—'}${s.matricula?' · '+s.matricula:''}${s.blockHours?' · Block '+Number(s.blockHours).toFixed(2)+' h':''}</div></div>
             <div class="flex gap-1.5">
               <button onclick="switchTab('airports')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-600/20 text-sky-300 border border-sky-500/40">Airports</button>
               <button onclick="switchTab('fleet')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-600/20 text-amber-300 border border-amber-500/40">Fleet</button>
