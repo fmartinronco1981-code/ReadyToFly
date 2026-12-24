@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.2.3 · Procedimientos</title>
+  <title>Ready to Fly v2.2.4 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.3 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.4 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.3</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.4</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -644,7 +644,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.3 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.4 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -3521,7 +3521,6 @@
             <div class="text-xs text-slate-400">Firma ${s.firma||'—'} · Sale ${s.salida||'—'} · Llega ${s.llegada||'—'}${s.matricula?' · '+s.matricula:''}${s.blockHours?' · Block '+Number(s.blockHours).toFixed(2)+' h':''}</div></div>
             <div class="flex gap-1.5">
               ${(()=>{const map={'Abu Dabi':'OMAA','ABU_DABI':'OMAA','Roma':'LIRF','ROMA':'LIRF','Madrid':'LEMD','MADRID':'LEMD'}; const o=map[s.origen]||s.origen; const d=map[s.destino]||s.destino; return `<button onclick="selectAirport('${o}');switchTab('airports')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-600/20 text-sky-300 border border-sky-500/40">${o}</button><button onclick="selectAirport('${d}');switchTab('airports')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-600/20 text-sky-300 border border-sky-500/40">${d}</button>`;})()}
-              <button onclick="switchTab('fleet')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-600/20 text-amber-300 border border-amber-500/40">Fleet</button>
               <button onclick="switchTab('comunicaciones')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-purple-600/20 text-purple-300 border border-purple-500/40">Procedimientos</button>
               <button onclick="progEditar('${id}','${s.fecha}','${s.vuelo||''}','${s.origen||''}','${s.destino||''}','${s.firma||''}','${s.salida||''}','${s.llegada||''}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-panel2 text-slate-300 border border-slate-700">✏️ Editar</button>
             </div>
