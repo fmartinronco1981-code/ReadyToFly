@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.2.4 · Procedimientos</title>
+  <title>Ready to Fly v2.2.5 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.4 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.5 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.4</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.5</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -644,7 +644,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.4 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.5 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -3705,20 +3705,49 @@
       const data=sel>=0?list[sel]:null;
       procDetect(); const botones=list.map((x,i)=>{const ap=procAplicaIds.includes(x.id); return `<button type="button" onclick="procSelect(${i})" style="${ap?'box-shadow:0 0 0 2px #f59e0b,0 0 14px #f59e0b':''}" class="px-4 py-2.5 rounded-xl text-base font-bold border ${ap?'bg-amber-700 text-white border-amber-400':(i===sel?'bg-sky-600 text-white border-sky-400':'bg-panel2 text-slate-200 border-slate-700')}">${ap?'⚠️ ':''}${bichoEsc(x.titulo)}${ap?' · APLICA':''}</button>`;}).join('');
       el.innerHTML=`<div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-2xl font-extrabold text-white">📋 Procedimientos</h2><button type="button" onclick="procAdd()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white">+ Añadir procedimiento</button></div><div class="flex flex-wrap gap-2">${botones}</div>`+
-      (data?`<div class="bg-panel border-2 border-amber-500/60 rounded-2xl p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="text-2xl font-extrabold text-white">${bichoEsc(data.titulo)}</h3><div class="flex gap-2"><button type="button" onclick="procEdit(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-sky-600 text-white">Modificar</button><button type="button" onclick="procDelete(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-rose-600 text-white">Eliminar</button></div></div><p class="text-lg font-semibold text-amber-300">${bichoEsc(data.alerta||'')}</p><div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${(data.bloques||[]).map(b=>`<div class="bg-panel2 border border-slate-700 rounded-2xl p-4 space-y-2"><h4 class="text-xl font-bold text-sky-300">${bichoEsc(b.titulo)}</h4>${(Array.isArray(b.lineas)?b.lineas:[b.lineas]).filter(Boolean).map(l=>`<p class="text-lg text-white">${bichoEsc(l)}</p>`).join('')}</div>`).join('')}</div><p class="text-sm text-slate-300">${bichoEsc(data.nota||'')}</p></div>`:(list.length?'<p class="text-lg text-white">Pulsa un procedimiento para desplegarlo.</p>':'<p class="text-lg text-white">Sin procedimientos. Pulsa + Añadir procedimiento.</p>'));
+      (data?`<div class="bg-panel border-2 border-amber-500/60 rounded-2xl p-5 space-y-4"><div class="flex flex-wrap items-center justify-between gap-3"><h3 class="text-2xl font-extrabold text-white">${bichoEsc(data.titulo)}</h3><div class="flex flex-wrap gap-2"><button type="button" onclick="procBloqueAdd(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white">+ Añadir recuadro</button><button type="button" onclick="procEdit(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-sky-600 text-white">Modificar título</button><button type="button" onclick="procDelete(${sel})" class="px-3.5 py-2 rounded-xl text-sm font-bold bg-rose-600 text-white">Eliminar</button></div></div><p class="text-lg font-semibold text-amber-300">${bichoEsc(data.alerta||'')}</p><div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${(data.bloques||[]).map((b,bi)=>`<div class="bg-panel2 border border-slate-700 rounded-2xl p-4 space-y-2"><div class="flex items-start justify-between gap-2"><h4 class="text-xl font-bold text-sky-300">${bichoEsc(b.titulo)}</h4><div class="flex shrink-0 gap-1"><button type="button" title="Subir" onclick="procBloqueMove(${sel},${bi},-1)" class="px-2 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white">↑</button><button type="button" title="Bajar" onclick="procBloqueMove(${sel},${bi},1)" class="px-2 py-1 rounded-lg text-xs font-bold bg-slate-700 text-white">↓</button><button type="button" onclick="procBloqueEdit(${sel},${bi})" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-600 text-white">✏️ Editar</button><button type="button" title="Borrar recuadro" onclick="procBloqueDelete(${sel},${bi})" class="px-2 py-1 rounded-lg text-xs font-bold bg-rose-600 text-white">✕</button></div></div>${(Array.isArray(b.lineas)?b.lineas:[b.lineas]).filter(Boolean).map(l=>`<p class="text-lg text-white">${bichoEsc(l)}</p>`).join('')}</div>`).join('')}</div><p class="text-sm text-slate-300">${bichoEsc(data.nota||'')}</p></div>`:(list.length?'<p class="text-lg text-white">Pulsa un procedimiento para desplegarlo.</p>':'<p class="text-lg text-white">Sin procedimientos. Pulsa + Añadir procedimiento.</p>'));
     }
     function procAsk(data){
       const titulo=prompt('Nombre del procedimiento',data?.titulo||''); if(titulo===null||!titulo.trim()) return null;
       const alerta=prompt('Alerta / resumen',data?.alerta||''); if(alerta===null) return null;
-      const texto=prompt('Contenido (una línea por punto; títulos de bloque con ##)',(data?.bloques||[]).flatMap(b=>['## '+b.titulo,...(Array.isArray(b.lineas)?b.lineas:[b.lineas])]).join('\n'));
-      if(texto===null) return null;
-      const bloques=[]; let actual=null;
-      texto.split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{if(l.startsWith('##')){actual={titulo:l.replace(/^##\s*/,''),lineas:[]};bloques.push(actual);}else{if(!actual){actual={titulo:'Procedimiento',lineas:[]};bloques.push(actual);}actual.lineas.push(l);}});
-      return {id:data?.id||('proc-'+Date.now()),titulo:titulo.trim(),alerta,bloques:bloques.length?bloques:[{titulo:'Procedimiento',lineas:[]}],nota:data?.nota||''};
+      const nota=prompt('Nota al pie',data?.nota||''); if(nota===null) return null;
+      return {id:data?.id||('proc-'+Date.now()),titulo:titulo.trim(),alerta,bloques:data?.bloques?.length?data.bloques:[{titulo:'General',lineas:[]}],nota};
     }
-    function procAdd(){const d=procAsk(null); if(!d) return; if(!confirm(`¿Añadir el procedimiento «${d.titulo}»?`)) return; const l=procList(); l.push(d); procSave(l); procSelectedId=d.id; try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){} renderComunicaciones();}
+    function procAdd(){const d=procAsk(null); if(!d) return; if(!confirm(`¿Añadir el procedimiento «${d.titulo}»?`)) return; const l=procList(); l.push(d); procSave(l); procSelectedId=d.id; try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){} renderComunicaciones(); procBloqueEdit(l.length-1,0);}
     function procEdit(i){const l=procList(); const d=procAsk(l[i]); if(!d) return; if(!confirm(`¿Guardar los cambios en «${d.titulo}»?`)) return; l[i]=d; procSave(l); renderComunicaciones();}
     function procDelete(i){const l=procList(); if(!confirm(`¿Eliminar el procedimiento «${l[i]?.titulo}»? Esta acción no se puede deshacer.`)) return; l.splice(i,1); procSave(l); renderComunicaciones();}
+    let procBloqueEditando=null;
+    function procBloqueEdit(i,bi){
+      const l=procList(); const b=l[i]?.bloques?.[bi]; if(!b) return;
+      procBloqueEditando={i,bi};
+      let m=document.getElementById('procBloqueModal');
+      if(!m){m=document.createElement('div'); m.id='procBloqueModal'; m.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.65);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto'; document.body.appendChild(m);}
+      const lineas=(Array.isArray(b.lineas)?b.lineas:[b.lineas]).filter(Boolean).join('\n');
+      m.innerHTML=`<div style="background:#0f172a;border:1px solid #334155;border-radius:18px;padding:18px;width:min(680px,100%);margin-top:4vh">
+        <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:12px">Editar recuadro</div>
+        <label style="display:block;font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:4px">TÍTULO DEL RECUADRO</label>
+        <input id="procBloqueTitulo" value="${bichoEsc(b.titulo||'')}" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:16px;margin-bottom:12px">
+        <label style="display:block;font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:4px">TEXTO (una línea por punto)</label>
+        <textarea id="procBloqueTexto" rows="12" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:16px;line-height:1.45">${bichoEsc(lineas)}</textarea>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+          <button type="button" onclick="procBloqueCerrar()" style="padding:11px 18px;border-radius:12px;border:1px solid #475569;background:transparent;color:#e2e8f0;font-weight:700">Cancelar</button>
+          <button type="button" onclick="procBloqueGuardar()" style="padding:11px 22px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:800">Guardar recuadro</button>
+        </div></div>`;
+      m.style.display='flex';
+      setTimeout(()=>document.getElementById('procBloqueTitulo')?.focus(),50);
+    }
+    function procBloqueCerrar(){const m=document.getElementById('procBloqueModal'); if(m) m.style.display='none'; procBloqueEditando=null;}
+    function procBloqueGuardar(){
+      if(!procBloqueEditando) return;
+      const {i,bi}=procBloqueEditando;
+      const titulo=(document.getElementById('procBloqueTitulo')?.value||'').trim()||'Recuadro';
+      const lineas=(document.getElementById('procBloqueTexto')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean);
+      const l=procList(); if(!l[i]?.bloques?.[bi]){procBloqueCerrar(); return;}
+      l[i].bloques[bi]={titulo,lineas}; procSave(l); procBloqueCerrar(); renderComunicaciones();
+    }
+    function procBloqueAdd(i){const l=procList(); if(!l[i]) return; l[i].bloques=l[i].bloques||[]; l[i].bloques.push({titulo:'Nuevo recuadro',lineas:[]}); procSave(l); renderComunicaciones(); procBloqueEdit(i,l[i].bloques.length-1);}
+    function procBloqueDelete(i,bi){const l=procList(); const b=l[i]?.bloques?.[bi]; if(!b) return; if(!confirm(`¿Borrar el recuadro «${b.titulo}»?`)) return; l[i].bloques.splice(bi,1); procSave(l); renderComunicaciones();}
+    function procBloqueMove(i,bi,dir){const l=procList(); const bs=l[i]?.bloques; if(!bs) return; const j=bi+dir; if(j<0||j>=bs.length) return; [bs[bi],bs[j]]=[bs[j],bs[bi]]; procSave(l); renderComunicaciones();}
     async function bichoImportComunicaciones(text){
       const {flight:data,count}=bichoParseCsv(text.replace(/^\s*tipo\s*;\s*(comunicaciones|procedimiento)\s*$/im,''));
       if(!data.titulo||!count) throw new Error('CSV de procedimiento sin título');
