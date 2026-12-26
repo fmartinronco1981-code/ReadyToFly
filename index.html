@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.2.7 · Procedimientos</title>
+  <title>Ready to Fly v2.2.8 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.7 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.8 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.7</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.8</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -644,7 +644,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.7 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.8 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -3751,9 +3751,9 @@
       m.innerHTML=`<div style="background:#0f172a;border:1px solid #334155;border-radius:18px;padding:18px;width:min(680px,100%);margin-top:4vh">
         <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:12px">Editar recuadro</div>
         <label style="display:block;font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:4px">TÍTULO DEL RECUADRO</label>
-        <input id="procBloqueTitulo" value="${bichoEsc(b.titulo||'')}" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:16px;margin-bottom:12px">
+        <input id="procBloqueTitulo" value="${bichoEsc(b.titulo||'')}" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #475569;background:#ffffff;color:#0f172a !important;-webkit-text-fill-color:#0f172a;font-size:16px;font-weight:700;margin-bottom:12px">
         <label style="display:block;font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:4px">TEXTO (una línea por punto)</label>
-        <textarea id="procBloqueTexto" rows="12" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:16px;line-height:1.45">${bichoEsc(lineas)}</textarea>
+        <textarea id="procBloqueTexto" rows="12" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #475569;background:#ffffff;color:#0f172a !important;-webkit-text-fill-color:#0f172a;font-size:16px;line-height:1.45">${bichoEsc(lineas)}</textarea>
         <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
           <button type="button" onclick="procBloqueCerrar()" style="padding:11px 18px;border-radius:12px;border:1px solid #475569;background:transparent;color:#e2e8f0;font-weight:700">Cancelar</button>
           <button type="button" onclick="procBloqueGuardar()" style="padding:11px 22px;border-radius:12px;border:0;background:#059669;color:#fff;font-weight:800">Guardar recuadro</button>
