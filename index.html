@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ready to Fly v2.2.5 · Procedimientos</title>
+  <title>Ready to Fly v2.2.6 · Procedimientos</title>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -134,7 +134,7 @@
       <button id="rtfAuthLoginBtn" type="button" style="width:100%;min-height:48px;padding:12px;border:0;border-radius:12px;background:#0284c7;color:#fff;font-weight:700;font-size:15px;cursor:pointer">Entrar</button>
       <button id="rtfAuthResetBtn" type="button" style="width:100%;min-height:44px;padding:10px;border:0;background:none;color:#475569;font-weight:600;font-size:13px;cursor:pointer;margin-top:6px">Olvidé mi contraseña</button>
       <p id="rtfAuthMsg" style="font-size:13px;color:#dc2626;min-height:18px;margin:10px 0 0" role="alert"></p>
-      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.5 Procedimientos</p>
+      <p style="font-size:11px;color:#94a3b8;margin:8px 0 0;text-align:center">Ready to Fly · v2.2.6 Procedimientos</p>
     </div>
   </div>
   <script>
@@ -270,7 +270,7 @@
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.5</span></h1>
+          <h1 class="text-lg font-bold tracking-tight text-white">Ready to Fly <span class="text-xs text-slate-400 font-semibold">v2.2.6</span></h1>
           <span id="offlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
             Offline-First
           </span>
@@ -644,7 +644,7 @@
         <div id="briefingOut" class="space-y-2 text-slate-100"></div>
       </div>
       <div id="manualesList" class="space-y-3"></div>
-      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.5 Procedimientos · Manuales v1</p>
+      <p class="text-center text-xs text-slate-500">Ready to Fly · v2.2.6 Procedimientos · Manuales v1</p>
     </section>
 
   </main>
@@ -2930,14 +2930,16 @@
         updatedAt,
         flights: flightsData,
         fleet: fleetData,
-        airports: airportsData
+        airports: airportsData,
+        procedimientos: (typeof procList==='function'?procList():[]),
+        procedimientosBorrados: (typeof procBorrados==='function'?procBorrados():[])
       };
     }
 
     function snapshotDataFingerprint(snap) {
       if (!snap) return '';
       try {
-        return JSON.stringify({ f: snap.flights || {}, fl: snap.fleet || [], a: snap.airports || {} });
+        return JSON.stringify({ f: snap.flights || {}, fl: snap.fleet || [], a: snap.airports || {}, pr: snap.procedimientos || [] });
       } catch { return ''; }
     }
 
@@ -2962,6 +2964,19 @@
       if (!keepSelections && snap.selectedAirportIcao && airportsData[snap.selectedAirportIcao]) {
         selectedAirportIcao = snap.selectedAirportIcao;
       }
+      if (Array.isArray(snap.procedimientos)) {
+        try{
+          const borrados=new Set([...(typeof procBorrados==='function'?procBorrados():[]),...(Array.isArray(snap.procedimientosBorrados)?snap.procedimientosBorrados:[])]);
+          const porId=new Map();
+          for(const pr of [...(typeof procList==='function'?procList():[]),...snap.procedimientos]){
+            if(!pr||!pr.id||borrados.has(pr.id)) continue;
+            const prev=porId.get(pr.id);
+            if(!prev||Number(pr.updatedAt||0)>=Number(prev.updatedAt||0)) porId.set(pr.id,pr);
+          }
+          localStorage.setItem('rtf_procedimientos_v1',JSON.stringify([...porId.values()]));
+          localStorage.setItem('rtf_procedimientos_borrados_v1',JSON.stringify([...borrados]));
+        }catch(e){}
+      }
       updatedAt = Number(snap.updatedAt || 0);
       return true;
     }
@@ -2971,6 +2986,7 @@
       renderFlight();
       renderFleet();
       renderAirports();
+      if(typeof renderComunicaciones==='function') renderComunicaciones();
     }
 
     function loadLocalState() {
@@ -3124,6 +3140,8 @@
         activeFlightKey: newer.activeFlightKey || older.activeFlightKey,
         selectedFleetReg: newer.selectedFleetReg || older.selectedFleetReg,
         selectedAirportIcao: newer.selectedAirportIcao || older.selectedAirportIcao,
+        procedimientos: (()=>{const borrados=new Set([...(older.procedimientosBorrados||[]),...(newer.procedimientosBorrados||[])]);const m=new Map();for(const pr of [...(older.procedimientos||[]),...(newer.procedimientos||[])]){if(!pr||!pr.id||borrados.has(pr.id))continue;const prev=m.get(pr.id);if(!prev||Number(pr.updatedAt||0)>=Number(prev.updatedAt||0))m.set(pr.id,pr);}return [...m.values()];})(),
+        procedimientosBorrados: [...new Set([...(older.procedimientosBorrados||[]),...(newer.procedimientosBorrados||[])])],
         updatedAt: Math.max(Number(localSnap.updatedAt || 0), Number(remoteSnap.updatedAt || 0), Date.now()),
         flights,
         fleet: ensureFleetHasBaseEquipment(Array.from(fleetByReg.values())),
@@ -3694,7 +3712,9 @@
     function bichoEsc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
     const PROC_DEFAULT=[{"id": "nicosia-fir", "bloques": [{"titulo": "General", "lineas": ["Autoridad ATC en Nicosia FIR (LCCC): solo Nicosia ACC.", "Riesgo de instrucciones ATC contradictorias en el norte de Nicosia FIR y actividad militar no coordinada.", "Consultar AIP y NOTAM activos junto a IATA Operational Notice 004/21."]}, {"titulo": "Norte · Northbound (AUH → FCO)", "lineas": ["Información anticipada a Ankara solo por relay: al menos 10 min antes de entrar en Ankara FIR, pasar datos a Ercan 126.70 para relay a Ankara.", "Cambios de FL posteriores por instrucción de Nicosia: comunicarlos enseguida a Ercan para relay a Ankara.", "Nicosia manda hasta el punto de entrada en Ankara (VESAR).", "Ankara Control Isparta: 124.075 · 127.85"]}, {"titulo": "Sur · Southbound (FCO → AUH)", "lineas": ["En Ankara FIR cumplir Ankara ACC, directo o vía estación designada (Ercan 126.70), hasta VESAR o TOMBI.", "Contactar Nicosia al menos 10 min antes del límite: indicativo, FL y ETO. Esencial para que Nicosia asuma control y separación.", "VESAR/DOREN 126.305 sobre FL345, 123.550 bajo FL345. TOMBI 125.505 sobre FL345, 128.080 bajo FL345.", "Tras contactar Nicosia y pasar FL, evitar pedir cambios de FL a Ankara; si es absolutamente necesario, avisar a Nicosia al instante.", "En VESAR/TOMBI control exclusivo de Nicosia y cambio automático, sin instrucción de transferencia. Dentro de Nicosia ignorar invitaciones a Ercan; si insiste, comprobar con Nicosia."]}, {"titulo": "Este · Eastbound (hacia Damasco)", "lineas": ["Contactar Damasco ACC 10 min antes de ETA en NIKAS.", "Si no es posible, reporte de posición a Latakia Radio en VESAR, ALSUS o BALMA para relay a Damasco.", "Establecer comunicación bilateral con Damasco lo antes posible y antes de pasar Banias NDB.", "Nicosia escucha principal hasta NIKAS, donde esperar transferencia a Damasco.", "Tras formalidades con Nicosia, llamada de cortesía a Ercan con datos para Damasco: nunca aceptar instrucciones ATC de Ercan."]}, {"titulo": "Oeste · Westbound (desde Damasco, AUH → FCO)", "lineas": ["Contactar Nicosia en el límite FIR (NIKAS), salvo que Damasco pida llamar antes.", "Si se continúa a Ankara FIR, seguir Northbound: datos a Ercan 126.70 al menos 10 min antes de entrar, para relay a Ankara.", "Nicosia manda hasta el límite FIR (VESAR). Llamadas extra a Ercan solo si se piden y lo permiten otros compromisos."]}, {"titulo": "CPDLC Nicosia e INMARSAT", "lineas": ["CPDLC obligatorio sobre FL285 si equipado: logon LCCC. La voz manda siempre, sin readback por voz de CPDLC, ante la duda aclarar por voz y evitar texto libre.", "INMARSAT Ankara ACC: 427101 · Nicosia ATC: 420901"]}], "titulo": "Nicosia FIR", "alerta": "Sin contacto Ankara–Nicosia ACC. En Nicosia FIR solo instrucciones de Nicosia ACC, incluido SSR. Ercan no reconocido por OACI.", "nota": "IATA Operational Notice 004/21. Se recuerda en el briefing personal de cada vuelo que cruce por aquí."}];
     function procList(){try{const d=JSON.parse(localStorage.getItem('rtf_procedimientos_v1')||'null'); if(Array.isArray(d)) return d;}catch(e){} return JSON.parse(JSON.stringify(PROC_DEFAULT));}
-    function procSave(list){try{localStorage.setItem('rtf_procedimientos_v1',JSON.stringify(list));}catch(e){}}
+    function procBorrados(){try{const d=JSON.parse(localStorage.getItem('rtf_procedimientos_borrados_v1')||'[]'); return Array.isArray(d)?d:[];}catch(e){return[];}}
+    function procSave(list){try{localStorage.setItem('rtf_procedimientos_v1',JSON.stringify(list));}catch(e){}
+      try{ if(typeof persistBothLocalAndFirebase==='function' && typeof currentAuthUser==='function' && currentAuthUser()){ persistBothLocalAndFirebase(); } else if(typeof saveLocalState==='function'){ saveLocalState(true); } }catch(e){}}
     let procSelectedId=null;
     function procSelect(i){const l=procList(); const id=l[i]?.id||String(i); procSelectedId=(procSelectedId===id?'__ninguno__':id); try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){} renderComunicaciones();}
     function renderComunicaciones(){
@@ -3713,9 +3733,9 @@
       const nota=prompt('Nota al pie',data?.nota||''); if(nota===null) return null;
       return {id:data?.id||('proc-'+Date.now()),titulo:titulo.trim(),alerta,bloques:data?.bloques?.length?data.bloques:[{titulo:'General',lineas:[]}],nota};
     }
-    function procAdd(){const d=procAsk(null); if(!d) return; if(!confirm(`¿Añadir el procedimiento «${d.titulo}»?`)) return; const l=procList(); l.push(d); procSave(l); procSelectedId=d.id; try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){} renderComunicaciones(); procBloqueEdit(l.length-1,0);}
-    function procEdit(i){const l=procList(); const d=procAsk(l[i]); if(!d) return; if(!confirm(`¿Guardar los cambios en «${d.titulo}»?`)) return; l[i]=d; procSave(l); renderComunicaciones();}
-    function procDelete(i){const l=procList(); if(!confirm(`¿Eliminar el procedimiento «${l[i]?.titulo}»? Esta acción no se puede deshacer.`)) return; l.splice(i,1); procSave(l); renderComunicaciones();}
+    function procAdd(){const d=procAsk(null); if(!d) return; if(!confirm(`¿Añadir el procedimiento «${d.titulo}»?`)) return; const l=procList(); d.updatedAt=Date.now(); l.push(d); procSave(l); procSelectedId=d.id; try{localStorage.setItem('rtf_procedimiento_sel',procSelectedId);}catch(e){} renderComunicaciones(); procBloqueEdit(l.length-1,0);}
+    function procEdit(i){const l=procList(); const d=procAsk(l[i]); if(!d) return; if(!confirm(`¿Guardar los cambios en «${d.titulo}»?`)) return; d.updatedAt=Date.now(); l[i]=d; procSave(l); renderComunicaciones();}
+    function procDelete(i){const l=procList(); if(!confirm(`¿Eliminar el procedimiento «${l[i]?.titulo}»? Esta acción no se puede deshacer.`)) return; const id=l[i]?.id; l.splice(i,1); if(id){try{const b=new Set(procBorrados()); b.add(id); localStorage.setItem('rtf_procedimientos_borrados_v1',JSON.stringify([...b]));}catch(e){}} procSave(l); renderComunicaciones();}
     let procBloqueEditando=null;
     function procBloqueEdit(i,bi){
       const l=procList(); const b=l[i]?.bloques?.[bi]; if(!b) return;
@@ -3743,11 +3763,11 @@
       const titulo=(document.getElementById('procBloqueTitulo')?.value||'').trim()||'Recuadro';
       const lineas=(document.getElementById('procBloqueTexto')?.value||'').split('\n').map(x=>x.trim()).filter(Boolean);
       const l=procList(); if(!l[i]?.bloques?.[bi]){procBloqueCerrar(); return;}
-      l[i].bloques[bi]={titulo,lineas}; procSave(l); procBloqueCerrar(); renderComunicaciones();
+      l[i].bloques[bi]={titulo,lineas}; l[i].updatedAt=Date.now(); procSave(l); procBloqueCerrar(); renderComunicaciones();
     }
-    function procBloqueAdd(i){const l=procList(); if(!l[i]) return; l[i].bloques=l[i].bloques||[]; l[i].bloques.push({titulo:'Nuevo recuadro',lineas:[]}); procSave(l); renderComunicaciones(); procBloqueEdit(i,l[i].bloques.length-1);}
-    function procBloqueDelete(i,bi){const l=procList(); const b=l[i]?.bloques?.[bi]; if(!b) return; if(!confirm(`¿Borrar el recuadro «${b.titulo}»?`)) return; l[i].bloques.splice(bi,1); procSave(l); renderComunicaciones();}
-    function procBloqueMove(i,bi,dir){const l=procList(); const bs=l[i]?.bloques; if(!bs) return; const j=bi+dir; if(j<0||j>=bs.length) return; [bs[bi],bs[j]]=[bs[j],bs[bi]]; procSave(l); renderComunicaciones();}
+    function procBloqueAdd(i){const l=procList(); if(!l[i]) return; l[i].bloques=l[i].bloques||[]; l[i].bloques.push({titulo:'Nuevo recuadro',lineas:[]}); l[i].updatedAt=Date.now(); procSave(l); renderComunicaciones(); procBloqueEdit(i,l[i].bloques.length-1);}
+    function procBloqueDelete(i,bi){const l=procList(); const b=l[i]?.bloques?.[bi]; if(!b) return; if(!confirm(`¿Borrar el recuadro «${b.titulo}»?`)) return; l[i].bloques.splice(bi,1); l[i].updatedAt=Date.now(); procSave(l); renderComunicaciones();}
+    function procBloqueMove(i,bi,dir){const l=procList(); const bs=l[i]?.bloques; if(!bs) return; const j=bi+dir; if(j<0||j>=bs.length) return; [bs[bi],bs[j]]=[bs[j],bs[bi]]; l[i].updatedAt=Date.now(); procSave(l); renderComunicaciones();}
     async function bichoImportComunicaciones(text){
       const {flight:data,count}=bichoParseCsv(text.replace(/^\s*tipo\s*;\s*(comunicaciones|procedimiento)\s*$/im,''));
       if(!data.titulo||!count) throw new Error('CSV de procedimiento sin título');
